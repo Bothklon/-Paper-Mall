@@ -18,9 +18,10 @@ export const RIVALS = [
 export const STAR_SCALE = [0, 1, 1.5, 2.5, 4, 6];
 const PRIZES = [null, { cash: 20000, rating: 10 }, { cash: 12000, rating: 6 }, { cash: 6000, rating: 3 }];
 // ค่าที่เอกสารไม่ได้ระบุตัวเลขไว้ รวมไว้ที่เดียวเพื่อปรับสมดุล
-export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, earlyOfferRating: 50, wingStar: 2, dramaRest: 8, eventRest: 2, helpOdds: 0.6,
+export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, wingStar: 2, dramaRest: 8, eventRest: 2, helpOdds: 0.6,
+  scoutCost: 1000, scoutUp: 1.5, inviteStar: 2, inviteRest: 4, inviteMul: [0, 1.5, 2], invitePlus: 0.7, // นายหน้า: ฐานคูณตามดาว กดซ้ำแพงขึ้น / เทียบเชิญ: เท่าของค่าเช่าตามขนาดร้าน พักกี่เทิร์น ส่วนลด New Game+
   // ค่าดูแลตึกรายเดือน เริ่มที่ 3 ดาว: ค่าคงที่ต่อชั้น + สัดส่วนของยอดทั้งเดือน (GP + ค่าเช่า) และชั้นที่เกิน upkeepFree บวกสัดส่วนเพิ่ม
-  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.5], upkeepFree: 3, upkeepFloor: 0.06 };
+  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.58], upkeepFree: 3, upkeepFloor: 0.06 };
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -54,7 +55,8 @@ export function createEngine(data) {
   const newYear = () => ({ rent: 0, gp: 0, bills: 0, other: 0, invest: 0, traffic: 0, turns: 0, byShop: {} });
 
   // ---------- สร้างเกม / เซฟ ----------
-  function newGame({ name = 'ห้างเก่าหน้าปากซอย', seed = Date.now(), combosFound = [] } = {}) {
+  const starters = () => shops.filter(x => !x.unlock).map(x => x.id);
+  function newGame({ name = 'ห้างเก่าหน้าปากซอย', seed = Date.now(), combosFound = [], newPlus = false } = {}) {
     const s = {
       v: SAVE_VERSION, name: String(name).trim().slice(0, 24) || 'ห้างเก่าหน้าปากซอย', rng: seed >>> 0, turn: 1,
       cash: 12000, rating: 45, fever: 0, feverOn: false, star: 1, nextUid: 2,
@@ -66,6 +68,8 @@ export function createEngine(data) {
       combosFound: combosFound.filter(id => C[id]), negTurns: 0, drama: null, lastDrama: null,
       yearStats: newYear(), totalScore: 0, champion: false, trophies: [], ended: null, endless: false, visitors: 0, monthGp: 0, careStar: 2, // careStar = ขั้นค่าดูแลตึก ไล่ตามดาวเดือนละขั้น
       scene: null, dramaLog: {}, calm: {}, mods: [], eventLog: {}, plazaOff: 0, // ฉากของเรื่องวุ่น / เทิร์นที่เกิดล่าสุด / กันเรื่องเดิมถึงเทิร์นไหน / ผลชั่วคราว / กิจกรรมที่เพิ่งจัด / เทิร์นที่ลานปิด
+      // ร้านที่ปลดล็อกรอบนี้ / รอดันเข้าคิวต้นเดือน / ในรายชื่อที่ติดป้ายแบรนด์ใหม่ / ครั้งที่เปิดนาทีทอง / จ้างนายหน้าเดือนนี้ / พักเทียบเชิญอีกกี่เทิร์น / ร้านที่เชิญมา (ช่องแรก)
+      unlockedShops: starters(), newlyUnlockedQueue: [], newInTray: [], feverCount: 0, refreshCountThisMonth: 0, inviteCooldown: 0, invitedShopId: null, newPlus: newPlus === true,
     };
     fillTray(s);
     return s;
@@ -114,7 +118,7 @@ export function createEngine(data) {
       s.shops.push({ uid: uid++, id: x.id, floor: x.floor, slot: x.slot, level: int(x.level, 1, 1, 3), bad: int(x.bad, 0, 0, 4), age: int(x.age, 0, 0, 1e6), earned: money(x.earned, 0), last: money(x.last, 0) });
     }
     s.nextUid = uid;
-    s.tray = list(raw.tray).filter(id => known(S, id));
+    s.tray = [...new Set(list(raw.tray).filter(id => known(S, id)))].slice(0, 3);
     s.event = known(EV, raw.event) ? raw.event : null;
     s.drama = known(D, raw.drama) ? raw.drama : null;
     s.lastDrama = known(D, raw.lastDrama) ? raw.lastDrama : null;
@@ -135,6 +139,16 @@ export function createEngine(data) {
       if (!s.scene) s.drama = null;
     }
     s.temp = list(raw.temp).filter(x => x && Number.isFinite(x.amount) && Number.isFinite(x.turns) && x.turns > 0).map(x => ({ amount: clamp(x.amount, -999, 999), turns: x.turns }));
+    // เซฟก่อนมีระบบปลดล็อก: ร้านเริ่มต้น + ร้านที่เปิดอยู่ แล้วตรวจเงื่อนไข 1 ครั้งท้ายฟังก์ชัน
+    const ids = v => [...new Set(list(v).filter(id => known(S, id)))];
+    s.unlockedShops = [...new Set([...starters(), ...s.shops.map(x => x.id), ...ids(raw.unlockedShops)])];
+    s.newlyUnlockedQueue = ids(raw.newlyUnlockedQueue).filter(id => s.unlockedShops.includes(id));
+    s.newInTray = ids(raw.newInTray).filter(id => s.tray.includes(id));
+    s.feverCount = int(raw.feverCount, 0, 0, 1e6);
+    s.refreshCountThisMonth = int(raw.refreshCountThisMonth, 0, 0, 20);
+    s.inviteCooldown = int(raw.inviteCooldown, 0, 0, TUNE.inviteRest);
+    s.invitedShopId = known(S, raw.invitedShopId) && s.tray[0] === raw.invitedShopId ? raw.invitedShopId : null;
+    s.newPlus = raw.newPlus === true;
     s.requests = list(raw.requests).filter(q => q && known(R, q.who) && known(S, q.shop) && Number.isFinite(q.until)).map(q => ({ who: q.who, shop: q.shop, until: q.until }));
     const y = obj(raw.yearStats);
     s.yearStats = newYear();
@@ -143,6 +157,9 @@ export function createEngine(data) {
     s.trophies = list(raw.trophies).filter(t => t && Number.isFinite(t.year) && Number.isFinite(t.rank)).map(t => ({ year: t.year, rank: t.rank }));
     const e = raw.ended;
     s.ended = e && typeof e === 'object' ? { win: e.win === true, reason: String(e.reason || '').slice(0, 120), title: String(e.title || '').slice(0, 60), score: money(e.score, 0), canEndless: e.canEndless === true } : null;
+    checkShopUnlocks(s);
+    if (!Array.isArray(raw.unlockedShops)) s.newlyUnlockedQueue = []; // เซฟเก่า: ร้านพวกนี้เคยมาสมัครอยู่แล้ว ไม่ต้องต่อคิวแบรนด์ใหม่
+    s.requests = s.requests.filter(q => s.unlockedShops.includes(q.shop) || s.tray.includes(q.shop)); // คำขอเก่าที่รอบนี้ยังทำไม่ได้
     return s;
   }
   const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
@@ -338,7 +355,10 @@ export function createEngine(data) {
     s.tray.splice(s.tray.indexOf(id), 1);
     const x = { uid: s.nextUid++, id, floor: f, slot, level: 1, bad: 0, age: 0, earned: 0, last: 0 };
     s.shops.push(x);
-    return ok({ shop: x, found: discover(s) });
+    s.newInTray = s.newInTray.filter(i => i !== id);
+    if (s.invitedShopId === id) s.invitedShopId = null;
+    if (!s.unlockedShops.includes(id)) s.unlockedShops.push(id); // รายชื่อค้างจากเซฟเก่า
+    return won(s, { shop: x, found: discover(s) });
   }
   function discover(s) {
     const found = [];
@@ -362,13 +382,13 @@ export function createEngine(data) {
       if (S[other.id].size !== S[x.id].size) return no('สลับได้เฉพาะร้านขนาดเท่ากัน');
       if (!pay(s, 1500)) return poor(s, 1500);
       [x.floor, x.slot, other.floor, other.slot] = [other.floor, other.slot, x.floor, x.slot];
-      return ok({ swapped: true, found: discover(s) });
+      return won(s, { swapped: true, found: discover(s) });
     }
     if (x.floor === f && x.slot === slot) return no('ร้านอยู่ตรงนี้อยู่แล้ว');
     if (!fits(s, x.id, f, slot, [uid])) return no('ที่ว่างไม่พอ');
     if (!pay(s, moveCost(x))) return poor(s, moveCost(x));
     x.floor = f; x.slot = slot;
-    return ok({ found: discover(s) });
+    return won(s, { found: discover(s) });
   }
   const levelCost = x => (x.level >= 3 ? 0 : (x.level === 1 ? [3000, 5000] : [6000, 10000])[S[x.id].size - 1]);
   function levelUp(s, uid) {
@@ -377,7 +397,7 @@ export function createEngine(data) {
     if (x.level >= 3) return no('ร้านเลเวลสูงสุดแล้ว');
     const c = levelCost(x); if (!pay(s, c)) return poor(s, c);
     x.level++;
-    return ok();
+    return won(s);
   }
   function evict(s, uid) {
     const g = guard(s); if (g) return no(g);
@@ -427,7 +447,7 @@ export function createEngine(data) {
     else if (type === 'wing') s.floors[id].wing = true;
     else if (type === 'esc') s.escalators[id] = 'ok';
     else { s.owned.push(id); if (U[id].fx.ratingOnce) bump(s, U[id].fx.ratingOnce); }
-    return ok({ item: it });
+    return won(s, { item: it });
   }
   const eventCost = (s, id) => Math.round(EV[id].cost * (calendar(s.turn).season === 'school' ? 0.85 : 1));
   // เหตุที่จองกิจกรรมนี้ไม่ได้ตอนนี้ ว่าง = จองได้
@@ -438,41 +458,105 @@ export function createEngine(data) {
     const why = eventBlock(s, id); if (why) return no(why);
     const c = eventCost(s, id); if (!pay(s, c, 'other')) return poor(s, c);
     s.event = id; s.eventLog[id] = s.turn;
-    return ok();
+    return won(s);
   }
   function useFever(s) {
     const g = guard(s); if (g) return no(g);
     if (s.feverOn) return no('นาทีทองเปิดอยู่แล้ว');
     if (s.fever < 100) return no('หลอด Fever ยังไม่เต็ม');
     if (!calendar(s.turn).late) return no('เปิดนาทีทองได้ตอนปลายเดือน');
-    s.feverOn = true; s.fever = 0;
-    return ok();
+    s.feverOn = true; s.fever = 0; s.feverCount++;
+    return won(s);
+  }
+
+  // ---------- ปลดล็อกแบรนด์ ----------
+  const best = (s, ids) => Math.max(0, ...s.shops.filter(x => ids.includes(x.id)).map(x => x.level));
+  const wings = s => builtFloors(s).filter(f => s.floors[f].wing).length;
+  // แต่ละชนิดคืนรายการ [ชื่อค่า, ตอนนี้, ต้องได้] ครบทุกแถวถือว่าผ่าน ชื่อค่าตรงกับช่องเติมในข้อความ now
+  const NEEDS = {
+    star_only: () => [],
+    category_count: (s, u) => [['count', s.shops.filter(x => S[x.id].cat === u.cat).length, u.count]],
+    shop_level: (s, u) => [['level', best(s, u.shopIds), u.level]],
+    shop_present: (s, u) => [['count', best(s, u.shopIds) ? 1 : 0, 1]],
+    rating: (s, u) => [['rating', Math.floor(s.rating), u.rating]],
+    traffic: (s, u) => [['traffic', traffic(s).total, u.traffic]],
+    expansion: (s, u) => (u.need === 'any' ? [['count', wings(s) + (s.floors.B1 ? 1 : 0), 1]] : [['f3', ['F3', 'F4', 'F5'].some(f => s.floors[f]) ? 1 : 0, 1], ['wing', wings(s), 1]]),
+    fever_and_shop: (s, u) => [['fever', s.feverCount, u.fever], ...NEEDS.shop_present(s, u)],
+    shop_level_or_combo: (s, u) => (s.combosFound.includes(u.comboId) ? [['combo', 1, 1]] : NEEDS.shop_level(s, u)),
+    compound: (s, u) => u.all.flatMap(c => NEEDS[c.type](s, c)),
+  };
+  // ความคืบหน้าของร้าน: now = ค่าปัจจุบัน (ไม่เกินเป้า) ไว้เติมในข้อความเงื่อนไข
+  function unlockProgress(s, id) {
+    const u = S[id].unlock; if (!u) return { done: true, now: {} };
+    const rows = [['star', s.star, u.minStar], ...NEEDS[u.type](s, u)];
+    return { done: rows.every(([, n, need]) => n >= need), now: Object.fromEntries(rows.map(([k, n, need]) => [k, Math.min(n, need)])) };
+  }
+  // ปลดแล้วไม่ล็อกกลับ คืนเฉพาะร้านที่เพิ่งปลดในจังหวะนี้
+  function checkShopUnlocks(s) {
+    const got = shops.filter(x => !s.unlockedShops.includes(x.id) && unlockProgress(s, x.id).done).map(x => x.id);
+    s.unlockedShops.push(...got); s.newlyUnlockedQueue.push(...got);
+    return got;
+  }
+  const won = (s, extra = {}) => ok({ ...extra, unlocked: checkShopUnlocks(s) });
+
+  // ---------- นายหน้าและเทียบเชิญ ----------
+  const scoutCost = s => Math.round(TUNE.scoutCost * STAR_SCALE[s.star] * TUNE.scoutUp ** s.refreshCountThisMonth / 100) * 100;
+  function scout(s) {
+    const g = guard(s); if (g) return no(g);
+    const c = scoutCost(s); if (!pay(s, c, 'other')) return poor(s, c);
+    s.refreshCountThisMonth++;
+    fillTray(s, true);
+    return ok({ cost: c });
+  }
+  const inviteCost = (s, id) => Math.round(S[id].rent * TUNE.inviteMul[S[id].size] * (s.newPlus ? TUNE.invitePlus : 1) / 10) * 10;
+  // เหตุที่เชิญร้านนี้ไม่ได้ตอนนี้ ว่าง = เชิญได้
+  const inviteBlock = (s, id) => (!s.unlockedShops.includes(id) ? 'locked' : s.star < TUNE.inviteStar ? 'star' : s.tray.includes(id) ? 'tray' : s.inviteCooldown > 0 ? 'wait' : s.cash < inviteCost(s, id) ? 'poor' : '');
+  function invite(s, id) {
+    const g = guard(s); if (g) return no(g);
+    if (!S[id]) return no('ไม่พบร้านนี้');
+    const why = inviteBlock(s, id), c = inviteCost(s, id);
+    if (why) return why === 'poor' ? poor(s, c) : no({ locked: 'ร้านนี้ยังไม่ปลดล็อก', star: `เชิญได้ตอน ${TUNE.inviteStar} ดาว`, tray: 'อยู่ในรายชื่อแล้ว', wait: `เชิญได้อีกใน ${s.inviteCooldown} เทิร์น` }[why]);
+    pay(s, c, 'other');
+    s.inviteCooldown = TUNE.inviteRest; s.invitedShopId = id;
+    s.newlyUnlockedQueue = s.newlyUnlockedQueue.filter(i => i !== id);
+    s.tray.unshift(id);
+    if (s.tray.length > 3) { // เต็ม 3 ช่อง: ร้านท้ายสุดที่ไม่ใช่แบรนด์ใหม่ถอยให้ก่อน ถ้าใหม่หมดให้กลับไปต่อคิวเดือนหน้า
+      const at = s.tray.findLastIndex((i, n) => n > 0 && !s.newInTray.includes(i)), [off] = s.tray.splice(at < 0 ? 3 : at, 1);
+      if (s.newInTray.includes(off)) { s.newInTray = s.newInTray.filter(i => i !== off); s.newlyUnlockedQueue.unshift(off); }
+    }
+    return ok({ cost: c });
   }
 
   // ---------- ผู้สมัคร / คำขอ / ดราม่า ----------
-  function fillTray(s) {
-    const isOpen = id => s.shops.some(x => x.id === id);
-    const pool = shops.filter(x => x.star <= s.star).map(x => x.id), out = [];
+  // scouted = จ้างนายหน้ากลางเดือน: คงร้านที่เชิญไว้ช่องแรก ที่เหลือเป็นหน้าใหม่ที่ไม่ซ้ำรายชื่อเดิม
+  function fillTray(s, scouted = false) {
+    const isOpen = id => s.shops.some(x => x.id === id), out = scouted && s.invitedShopId ? [s.invitedShopId] : [];
+    const pool = shops.map(x => x.id).filter(i => s.unlockedShops.includes(i) && !(scouted && s.tray.includes(i)));
     const take = from => { const l = from.filter(i => !out.includes(i)); if (l.length) out.push(pick(s, l)); };
-    const n = s.turn === 1 ? 3 : 2 + Math.floor(rnd(s) * 2);
+    const n = scouted || s.turn === 1 ? 3 : 2 + Math.floor(rnd(s) * 2);
+    if (!scouted) { // ต้นเดือน: แบรนด์ที่เพิ่งปลดล็อกได้ช่องแน่นอน 1 ช่อง ที่เหลือรอคิวเดือนถัดไป
+      s.invitedShopId = null; s.refreshCountThisMonth = 0;
+      s.newlyUnlockedQueue = s.newlyUnlockedQueue.filter(i => !isOpen(i));
+      if (s.newlyUnlockedQueue.length) out.push(s.newlyUnlockedQueue[0]);
+    }
     // ร้านที่ลูกค้าขอ มีโอกาสโผล่มาสมัครก่อน
     const asked = s.requests.map(q => q.shop).filter(i => pool.includes(i) && !isOpen(i));
     if (asked.length && rnd(s) < 0.7) take(asked);
     // ห้าง 1 ดาว: ให้ 1 ช่องเป็นร้านที่ต่อคอมโบกับร้านในตึกได้ เลือกชุดที่ใกล้ครบที่สุดก่อน
     if (s.star === 1 && rnd(s) < TUNE.helpOdds) {
-      const near = shops.filter(x => !isOpen(x.id) && (x.star === 1 || (x.star === 2 && x.size === 1 && s.rating >= TUNE.earlyOfferRating)))
-        .flatMap(x => comboHints(s, x.id).filter(h => h.combo.shops.every(i => S[i].star <= 2)).slice(0, 1).map(h => ({ id: x.id, n: h.left + (h.swap ? 10 : 0) })));
-      const best = Math.min(...near.map(h => h.n));
-      take(near.filter(h => h.n === best).map(h => h.id));
+      const near = pool.filter(i => !isOpen(i))
+        .flatMap(id => comboHints(s, id).filter(h => h.combo.shops.every(i => s.unlockedShops.includes(i))).slice(0, 1).map(h => ({ id, n: h.left + (h.swap ? 10 : 0) })));
+      const least = Math.min(...near.map(h => h.n));
+      take(near.filter(h => h.n === least).map(h => h.id));
     }
-    // ร้าน 1 ดาวล้วนทำคอมโบได้แค่ชุดเดียว จึงให้ร้าน 2 ดาวมาดูทำเลล่วงหน้าเมื่อเรตติ้งถึงเกณฑ์
-    if (s.star === 1 && s.rating >= TUNE.earlyOfferRating) take(shops.filter(x => x.star === 2 && x.size === 1 && !isOpen(x.id)).map(x => x.id));
     const fresh = pool.filter(i => !isOpen(i));
     while (out.length < n) take(rnd(s) < 0.8 && fresh.some(i => !out.includes(i)) ? fresh : pool);
     s.tray = out;
+    s.newInTray = out.filter(i => s.newlyUnlockedQueue.includes(i));
+    s.newlyUnlockedQueue = s.newlyUnlockedQueue.filter(i => !out.includes(i));
   }
   function newRequest(s) {
-    const open = regulars.filter(r => S[r.want].star <= s.star && !s.requests.some(q => q.who === r.id));
+    const open = regulars.filter(r => s.unlockedShops.includes(r.want) && !s.requests.some(q => q.who === r.id));
     if (!open.length) return null;
     const missing = open.filter(r => !s.shops.some(x => x.id === r.want));
     const r = pick(s, missing.length ? missing : open), q = { who: r.id, shop: r.want, until: s.turn + r.turns - 1 };
@@ -540,7 +624,7 @@ export function createEngine(data) {
     if (e.break) breakEscalator(s);
     s.drama = s.scene = null;
     if (s.rating <= 0) finish(s, false, 'เรตติ้งเหลือ 0 ห้างร้างสนิท');
-    return ok({ hint: v.hint, result: v.result });
+    return won(s, { hint: v.hint, result: v.result });
   }
 
   // ---------- ดาว / อันดับ / จบเกม ----------
@@ -651,6 +735,7 @@ export function createEngine(data) {
     if (cal.yearEnd) rep.year = yearEnd(s, cal.year);
     s.negTurns = s.cash < 0 ? s.negTurns + 1 : 0;
     rep.starUp = checkStar(s);
+    rep.unlocked = checkShopUnlocks(s); // ยังนับผลกิจกรรมและนาทีทองของเทิร์นนี้
     rep.ratingDelta = Math.round((s.rating - rating0) * 10) / 10;
     s.temp = s.temp.map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
     s.mods = s.mods.filter(m => m.to > s.turn);
@@ -661,6 +746,8 @@ export function createEngine(data) {
     else if (s.negTurns > 0) notes.push({ type: 'bad', text: `เงินติดลบ ${s.negTurns}/4 เทิร์น ระวังโดนยึด` });
     // 9) ขึ้นเทิร์นใหม่
     s.turn++;
+    s.inviteCooldown = Math.max(0, s.inviteCooldown - 1);
+    rep.unlocked.push(...checkShopUnlocks(s));
     if (!calendar(s.turn).late) fillTray(s);
     if (s.turn >= s.nextRequest) { rep.newRequest = newRequest(s); s.nextRequest = s.turn + 4 + Math.floor(rnd(s) * 3); }
     if (!s.ended && !cal.late) pickDrama(s);
@@ -669,7 +756,7 @@ export function createEngine(data) {
 
   return {
     S, C, R, U, EV, D, data, newGame, normalize, exportSave, importSave, builtFloors, slotCount, above, below, shopAt, byUid, fits, hasFix, has, rank,
-    floorCombos, activeCombos, comboHints, troubles, traffic, rentOf, gpOf, billOf, upkeepOf, eventFx, inSeason, feverGain, mood, crowd, place, preview, moveCost, move, levelCost, levelUp, evict, installFix,
+    floorCombos, activeCombos, comboHints, troubles, traffic, rentOf, gpOf, billOf, upkeepOf, eventFx, inSeason, feverGain, unlockProgress, checkShopUnlocks, scoutCost, scout, inviteCost, inviteBlock, invite, mood, crowd, place, preview, moveCost, move, levelCost, levelUp, evict, installFix,
     catalog, buy, eventCost, eventBlock, bookEvent, useFever, shopMods, dramaPool, dramaView, chooseDrama, starGoal, goEndless, endTurn, guard, profit,
   };
 }

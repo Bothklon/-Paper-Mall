@@ -256,3 +256,118 @@ test('ห้าง 1 ดาว: รายชื่อผู้สมัครม
     assert.deepEqual(r.requestsDone, [who]); assert.ok(r.notes.some(q => q.text.includes(E.R[who].thanks))); assert.equal(s.cash, 12000 + r.gp + cash); assert.equal(s.regulars[who], 4);
   }
 });
+
+// ---------- ปลดล็อกแบรนด์ นายหน้า และเทียบเชิญ ----------
+const met = (s, id) => E.unlockProgress(s, id).done;
+const only = (patch = {}) => { const s = fresh(patch); s.shops = []; return s; };
+const withRule = (unlock, run) => { const old = E.S.clinic.unlock; E.S.clinic.unlock = { minStar: 1, hint: '', now: '', ...unlock }; try { run(); } finally { E.S.clinic.unlock = old; } };
+
+test('ปลดล็อก: เริ่ม 10 ร้าน อีก 17 ร้านมีเงื่อนไขและข้อความเติมค่าครบ', () => {
+  const s = fresh();
+  assert.equal(s.unlockedShops.length, 10); assert.equal(data.shops.filter(d => d.unlock).length, 17);
+  for (const d of data.shops) {
+    assert.ok(d.hello, d.id); if (!d.unlock) continue;
+    const { done, now } = E.unlockProgress(s, d.id); assert.equal(done, false, d.id);
+    assert.equal(d.unlock.minStar, d.star, d.id);
+    for (const [, k] of d.unlock.now.matchAll(/\{(\w+)\}/g)) assert.ok(Number.isFinite(now[k]), `${d.id} {${k}}`);
+  }
+});
+test('ปลดล็อก star_only, category_count, shop_level', () => {
+  const s = only({ star: 1 }); assert.equal(met(s, 'it'), false); s.star = 2; assert.equal(met(s, 'it'), true);
+  put(s, 'cafe', 'F1', 0); assert.equal(met(s, 'bbq'), false); put(s, 'boba', 'F1', 1); assert.equal(met(s, 'bbq'), true);
+  const b = put(s, 'books', 'F1', 2); assert.equal(met(s, 'tutor'), false); b.level = 2; assert.equal(met(s, 'tutor'), true);
+  s.star = 1; assert.equal(met(s, 'tutor'), false);
+});
+test('ปลดล็อก rating, traffic, expansion', () => {
+  const s = only({ star: 3, rating: 69.9 }); assert.equal(met(s, 'perfume'), false); s.rating = 70; assert.equal(met(s, 'perfume'), true);
+  const base = E.traffic(s).total; assert.ok(base > 0);
+  const need = E.S.market.unlock.traffic; s.temp = [{ amount: -1e5, turns: 1 }]; assert.equal(met(s, 'market'), false);
+  s.temp = [{ amount: need * 20, turns: 1 }]; assert.equal(met(s, 'market'), true);
+  assert.equal(met(s, 'foodcourt'), false); s.floors.F1.wing = true; assert.equal(met(s, 'foodcourt'), true);
+  s.star = 4; assert.equal(met(s, 'cinema'), false); s.floors.F3 = { wing: false, fix: {} }; assert.equal(met(s, 'cinema'), true); s.floors.F1.wing = false; assert.equal(met(s, 'cinema'), false);
+  s.floors.B1 = { wing: false, fix: {} }; assert.equal(met(s, 'foodcourt'), true);
+});
+test('ปลดล็อก fever_and_shop และ shop_level_or_combo', () => {
+  const s = only({ star: 4, feverCount: 2 }); assert.equal(met(s, 'bowling'), false); put(s, 'arcade', 'F2', 0); assert.equal(met(s, 'bowling'), true); s.feverCount = 1; assert.equal(met(s, 'bowling'), false);
+  const b = put(s, 'bbq', 'F2', 1, 2); assert.equal(met(s, 'shabu'), false); b.level = 3; assert.equal(met(s, 'shabu'), true);
+  s.shops = []; assert.equal(met(s, 'shabu'), false); s.combosFound = ['feast']; assert.equal(met(s, 'shabu'), true); s.star = 3; assert.equal(met(s, 'shabu'), false);
+});
+test('compound: คลินิกต้องครบทั้งดาว สปา และเรตติ้ง', () => {
+  const s = only({ star: 3, rating: 80 }); assert.equal(met(s, 'clinic'), false);
+  put(s, 'spa', 'F1', 0); assert.equal(met(s, 'clinic'), true);
+  s.rating = 74.9; assert.equal(met(s, 'clinic'), false); s.rating = 75; s.star = 2; assert.equal(met(s, 'clinic'), false);
+});
+test('compound: ใช้ได้กับเงื่อนไขทุกชนิด ขาดข้อเดียวก็ไม่ผ่าน', () => {
+  const full = () => { const s = only({ star: 4, rating: 90, feverCount: 2, combosFound: ['feast'], temp: [{ amount: 9999, turns: 1 }] }); s.floors.F1.wing = true; s.floors.F3 = { wing: false, fix: {} }; put(s, 'arcade', 'F2', 0, 2); put(s, 'cafe', 'F1', 0, 2); return s; };
+  const rules = {
+    star_only: [{}, null],
+    category_count: [{ cat: 'food', count: 1 }, s => { s.shops = s.shops.filter(x => x.id !== 'cafe'); }],
+    shop_level: [{ shopIds: ['cafe'], level: 2 }, s => { s.shops[1].level = 1; }],
+    shop_present: [{ shopIds: ['cafe'] }, s => { s.shops.pop(); }],
+    rating: [{ rating: 80 }, s => { s.rating = 79; }],
+    traffic: [{ traffic: 80 }, s => { s.temp = [{ amount: -1e5, turns: 1 }]; }],
+    expansion: [{ need: 'f3_and_wing' }, s => { s.floors.F1.wing = false; }],
+    fever_and_shop: [{ fever: 2, shopIds: ['arcade'] }, s => { s.feverCount = 1; }],
+    shop_level_or_combo: [{ shopIds: ['bbq'], level: 3, comboId: 'feast' }, s => { s.combosFound = []; }],
+  };
+  const used = data.shops.flatMap(d => (d.unlock ? [d.unlock.type, ...(d.unlock.all || []).map(c => c.type)] : [])).filter(x => x !== 'compound');
+  for (const type of used) assert.ok(rules[type], type);
+  for (const [type, [p, spoil]] of Object.entries(rules)) withRule({ type: 'compound', all: [{ type: 'star_only' }, { type, ...p }] }, () => {
+    const s = full(); assert.equal(met(s, 'clinic'), true, type);
+    if (spoil) { spoil(s); assert.equal(met(s, 'clinic'), false, `${type} ขาดแล้วต้องไม่ผ่าน`); }
+  });
+  withRule({ minStar: 5, type: 'compound', all: [{ type: 'star_only' }] }, () => assert.equal(met(full(), 'clinic'), false));
+});
+test('ปลดล็อกทันทีหลังอัปเกรด แจ้งครั้งเดียว และไม่ล็อกกลับเมื่อร้านเงื่อนไขหายไป', () => {
+  const s = fresh({ star: 2, cash: 1e6 }); E.checkShopUnlocks(s);
+  const b = put(s, 'books', 'F1', 1), r = E.levelUp(s, b.uid);
+  assert.ok(r.ok); assert.ok(r.unlocked.includes('tutor')); assert.ok(s.newlyUnlockedQueue.includes('tutor'));
+  s.shops = []; s.star = 1; assert.deepEqual(E.checkShopUnlocks(s), []); assert.ok(s.unlockedShops.includes('tutor'));
+  assert.ok(E.normalize(JSON.parse(JSON.stringify(s))).unlockedShops.includes('tutor'));
+});
+test('แบรนด์ใหม่ได้ช่องในรายชื่อต้นเดือนถัดไปแน่นอน ที่เหลือรอคิว', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = E.newGame({ seed, name: 'คิว' }); s.turn = 2; s.cash = 1e6; s.unlockedShops.push('it', 'toys'); s.newlyUnlockedQueue = ['it', 'toys'];
+    E.endTurn(s); assert.equal(s.turn, 3);
+    assert.ok(s.tray.includes('it') && s.newInTray.includes('it'), `seed ${seed}`); assert.ok(s.tray.includes('toys') || s.newlyUnlockedQueue.includes('toys'));
+    assert.equal(new Set(s.tray).size, s.tray.length); assert.ok(s.tray.every(i => s.unlockedShops.includes(i)));
+  }
+});
+test('รายชื่อและคำขอลูกค้าประจำไม่หลุดร้านที่ยังล็อกตลอดเกม', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = E.newGame({ seed, name: 'ล็อก' });
+    for (let i = 0; i < 40 && !s.ended; i++) { s.cash = Math.max(s.cash, 50000); while (s.drama) choose(s); E.endTurn(s); for (const id of [...s.tray, ...s.requests.map(q => q.shop)]) assert.ok(s.unlockedShops.includes(id), `${seed}/${s.turn} ${id}`); }
+  }
+});
+test('นายหน้า: ราคาตามดาว กดซ้ำแพงขึ้น 1.5 เท่า ต้นเดือนกลับราคาเดิม เงินไม่พอไม่เปลี่ยนอะไร', () => {
+  const s = fresh({ cash: 1e6 }), c = E.scoutCost(s), old = [...s.tray], cash = s.cash;
+  assert.equal(c, 1000); assert.ok(E.scout(s).ok); assert.equal(s.cash, cash - c); assert.equal(s.tray.length, 3); assert.ok(s.tray.every(i => !old.includes(i)));
+  assert.equal(E.scoutCost(s), 1500); E.scout(s); assert.ok(E.scoutCost(s) > 2000);
+  const star = fresh({ star: 3 }); assert.ok(E.scoutCost(star) > c);
+  s.turn = 2; E.endTurn(s); assert.equal(s.refreshCountThisMonth, 0);
+  const p = fresh({ cash: 999 }), tray = [...p.tray]; assert.equal(E.scout(p).ok, false); assert.deepEqual([p.cash, p.refreshCountThisMonth, p.tray], [999, 0, tray]);
+});
+test('เทียบเชิญ: ราคาตามขนาดร้าน พัก 4 เทิร์น New Game+ ลด 30%', () => {
+  const s = fresh({ star: 1, cash: 1e6, tray: ['boba', 'shoes', 'copy'] }); assert.equal(E.inviteBlock(s, 'cafe'), 'star'); assert.equal(E.inviteBlock(s, 'cinema'), 'locked');
+  s.star = 2; s.unlockedShops.push('foodcourt');
+  assert.equal(E.inviteCost(s, 'cafe'), Math.round(E.S.cafe.rent * 1.5 / 10) * 10); assert.equal(E.inviteCost(s, 'foodcourt'), E.S.foodcourt.rent * 2);
+  const cost = E.inviteCost(s, 'cafe'); assert.equal(E.inviteCost({ ...s, newPlus: true }, 'cafe'), Math.round(E.S.cafe.rent * 1.05 / 10) * 10);
+  assert.equal(E.inviteBlock(s, 'boba'), 'tray'); assert.ok(E.invite(s, 'cafe').ok); assert.equal(s.cash, 1e6 - cost); assert.equal(s.tray[0], 'cafe'); assert.equal(s.tray.length, 3); assert.equal(s.inviteCooldown, 4);
+  assert.equal(E.inviteBlock(s, 'books'), 'wait'); assert.equal(E.invite(s, 'books').ok, false);
+  E.scout(s); assert.equal(s.tray[0], 'cafe');
+  for (let i = 0; i < 4; i++) { assert.equal(E.inviteBlock(s, 'bakery') === 'wait' || s.tray.includes('bakery'), true); while (s.drama) choose(s); E.endTurn(s); s.cash = 1e6; }
+  assert.equal(s.inviteCooldown, 0); assert.equal(E.invite(s, 'ไม่มีจริง').ok, false); assert.equal(E.invite(s, '__proto__').ok, false);
+});
+test('เซฟ v0.4 ที่ไม่มีระบบปลดล็อกเล่นต่อได้ ร้านที่เปิดอยู่ถือว่าปลดแล้ว', () => {
+  const raw = JSON.parse(JSON.stringify(fresh({ star: 2, turn: 9 }))); raw.shops.push({ uid: 50, id: 'cinema', floor: 'F2', slot: 0, level: 1 });
+  for (const k of ['unlockedShops', 'newlyUnlockedQueue', 'newInTray', 'feverCount', 'refreshCountThisMonth', 'inviteCooldown', 'invitedShopId', 'newPlus']) delete raw[k];
+  const s = E.normalize(raw); finite(s); assert.ok(['boba', 'cinema', 'it', 'toys'].every(i => s.unlockedShops.includes(i))); assert.deepEqual(s.newlyUnlockedQueue, []); assert.equal(s.newPlus, false);
+  s.cash = 1e6; while (s.drama) choose(s); E.endTurn(s); finite(s); assert.ok(Number.isFinite(E.scoutCost(s)) && Number.isFinite(E.inviteCost(s, 'boba')));
+});
+test('เซฟปลอมในช่องปลดล็อกถูกกรอง ไม่มี NaN หรือข้อความแปลกปลอม', () => {
+  const x = '<img src=x onerror=1>';
+  for (const bad of [x, null, 7, {}, [x, '__proto__', 'constructor', null, 3, 'cafe', 'cafe']]) {
+    const s = E.normalize({ ...JSON.parse(JSON.stringify(fresh())), unlockedShops: bad, newlyUnlockedQueue: bad, newInTray: bad, tray: bad, feverCount: x, refreshCountThisMonth: 1e99, inviteCooldown: 'NaN', invitedShopId: x, newPlus: x });
+    finite(s); assert.doesNotMatch(JSON.stringify(s), /<img|__proto__|constructor/); assert.equal(new Set(s.unlockedShops).size, s.unlockedShops.length); assert.ok(s.unlockedShops.length >= 10); assert.equal(s.newPlus, false); assert.equal(s.invitedShopId, null); assert.ok(Number.isFinite(E.scoutCost(s)));
+  }
+});

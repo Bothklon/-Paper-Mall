@@ -18,7 +18,8 @@ function bestEvent(s) {
   const best = E.data.events.atrium.filter(e => !E.eventBlock(s, e.id)).map(e => [e.id, gp(e.id)]).sort((a, b) => b[1] - a[1])[0];
   return best && best[1] > gp(null) ? best[0] : null;
 }
-function smart(s, event = 'best', reserve = 5000) {
+// รับร้านจากรายชื่อ วางจุดที่ดีที่สุด แล้วเปลี่ยนร้านที่ไม่เข้าพวกออก
+function settle(s) {
   for (let go = true; go;) {
     const best = s.tray.flatMap(id => spots(s, id).map(([f, i]) => ({ id, f, i, n: placeScore(s, id, f, i) }))).sort((a, b) => b.n - a.n)[0];
     go = !!best && best.n > -10 && E.place(s, best.id, best.f, best.i).ok;
@@ -38,6 +39,20 @@ function smart(s, event = 'best', reserve = 5000) {
     const best = swaps.sort((x, y) => y.n - x.n)[0];
     if (best && s.rating > 25) { const { floor, slot, uid } = best.out; E.evict(s, uid); E.place(s, id, floor, slot); }
   }
+}
+// ร้านที่ปลดล็อกแล้วและพาไปใกล้คอมโบใหม่ที่สุด ไว้ส่งเทียบเชิญ (ตัวที่ขาดต้องปลดล็อกครบแล้วด้วย)
+function bestInvite(s) {
+  const on = E.activeCombos(s).map(a => a.combo);
+  return s.unlockedShops.filter(id => !E.inviteBlock(s, id) && !s.shops.some(x => x.id === id))
+    .flatMap(id => E.comboHints(s, id).filter(h => h.left < 2 && !on.includes(h.combo) && h.combo.shops.every(i => s.unlockedShops.includes(i))).map(h => ({ id, n: h.left * 2 + h.swap })))
+    .sort((a, b) => a.n - b.n)[0]?.id;
+}
+function smart(s, event = 'best', reserve = 5000) {
+  settle(s);
+  // ยังไม่มีคอมโบเลย: จ้างนายหน้าหาตัวที่ขาด เดือนละไม่เกิน 2 ครั้ง / เงินเหลือ: เชิญร้านที่ต่อคอมโบใหม่
+  while (!E.activeCombos(s).length && s.refreshCountThisMonth < 2 && s.cash > E.scoutCost(s) * 2 + reserve && E.scout(s).ok) settle(s);
+  const guest = bestInvite(s);
+  if (guest && s.cash > E.inviteCost(s, guest) + reserve && E.invite(s, guest).ok) { tally.invites++; settle(s); }
   for (const x of s.shops) for (const p of E.troubles(s, x)) if (p.kind !== 'price' && p.from && s.cash > 3500) E.installFix(s, x.uid, p.kind);
   for (const key of WANT) {
     const it = E.catalog(s).find(x => x.key === key);
@@ -45,6 +60,8 @@ function smart(s, event = 'best', reserve = 5000) {
     if (s.cash < it.cost + reserve) break;
     E.buy(s, key);
   }
+  // อัปร้านที่เป็นเงื่อนไขปลดล็อกแบรนด์ก่อน แล้วค่อยอัปที่เหลือ
+  for (const x of s.shops) if (E.data.shops.some(d => d.unlock?.shopIds?.includes(x.id) && x.level < d.unlock.level && s.star >= d.unlock.minStar && !s.unlockedShops.includes(d.id)) && s.cash > E.levelCost(x) + reserve) E.levelUp(s, x.uid);
   for (const x of s.shops) if (x.level < 3 && s.cash > E.levelCost(x) + reserve + 10000) E.levelUp(s, x.uid);
   if (!calendar(s.turn).late && s.cash > 9000) { const id = event === 'best' ? bestEvent(s) : event; if (id) E.bookEvent(s, id); }
   if (s.fever >= 100) E.useFever(s);
@@ -66,7 +83,7 @@ export const BOTS = { idle: () => {}, blind: s => casual(s, false), casual: s =>
 // smart ใช้เงินเกือบหมดตลอด ส่วน careful กันเงินไว้เท่าค่าดูแลตึก 1 เดือนก่อนซื้อของ
 // บอตเก่งที่จองกิจกรรมเดิมตลอดเกม ไว้เทียบว่าเลือกงานมีผลจริงไหม
 export const EVENT_BOTS = Object.fromEntries([null, ...E.data.events.atrium.map(e => e.id)].map(id => [id || 'ไม่จอง', s => smart(s, id)]));
-export const tally = { dramas: {}, calm: 0 }; // นับเรื่องวุ่นที่เกิด ไว้ดูว่ากระจายดีไหม
+export const tally = { dramas: {}, calm: 0, invites: 0 }; // นับเรื่องวุ่นที่เกิด ไว้ดูว่ากระจายดีไหม
 export function play(bot, seed, max = 72) {
   const s = E.newGame({ seed }), starAt = {}, years = [];
   while (!s.ended && s.turn <= max) {

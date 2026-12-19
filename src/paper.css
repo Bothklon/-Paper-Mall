@@ -57,7 +57,10 @@ button:active:not(:disabled) { transform: translateY(2px); }
 
 #toast { position: absolute; z-index: 5; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); padding: 8px 14px; background: var(--ink); color: #fff; text-align: center; font-weight: 600; border-radius: 4px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
 dialog #toast { position: fixed; top: calc(12px + env(safe-area-inset-top)); bottom: auto; max-width: 420px; margin: auto; }
-#toast.on { opacity: 1; transform: none; }
+#toast.on, #brand-toast.on { opacity: 1; transform: none; }
+/* ปลดล็อกแบรนด์: ริบบิ้นเขียวด้านบน ใต้แถบ toast ในแผ่นป๊อปอัป จะได้ไม่ทับกัน */
+#brand-toast { position: fixed; z-index: 6; left: 12px; right: 12px; top: calc(150px + env(safe-area-inset-top)); max-width: 420px; margin: auto; padding: 8px 14px; background: var(--ok); color: #fff; text-align: center; font-weight: 700; border-radius: 4px; box-shadow: 0 4px 0 #123f2a; opacity: 0; transform: translateY(-8px); transition: .2s; pointer-events: none; }
+dialog #brand-toast { top: calc(80px + env(safe-area-inset-top)); }
 
 dialog { border: 0; padding: 0; color: inherit; background: var(--paper); width: min(100%, 440px); max-width: 440px; max-height: 86dvh; margin: auto auto 0; overflow: hidden; border-radius: 10px 10px 0 0; border-top: 8px solid var(--coral); }
 dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #10282acc; }
@@ -71,6 +74,9 @@ p { margin: 4px 0 10px; } h3 { margin: 16px 0 6px; font-size: 16px; line-height:
 .pic { position: relative; width: 76px; height: 62px; border-radius: 4px; overflow: hidden; } .bust { width: 58px; height: 66px; display: block; } .icon { width: 30px; height: 30px; }
 .pic .icon { position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; } .tags i { font-style: normal; font-size: 14px; line-height: 1.5; padding: 0 6px; background: var(--cream); border-radius: 3px; } .tags .bad { background: #fbe0da; } .tags .good { background: #dbefdf; }
+.tags .vip { background: var(--gold); color: #4a2500; font-weight: 700; } .tags .new { background: var(--ok); color: #fff; font-weight: 700; }
+.tabs { margin: 0 0 12px; } .after { margin: 10px 0 0; text-align: center; }
+.brand { grid-template-columns: auto 1fr; } .brand .btn, .hello { grid-column: 1 / -1; } .hello { margin: 0; padding: 4px 10px; background: var(--cream); font-size: 14px; } .shade svg { filter: brightness(0) opacity(.35); }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; margin-top: 12px; } .acts .wide { grid-column: 1 / -1; }
 .receipt { background: #fffef9; border: 1.5px solid var(--line); border-width: 0 1.5px; padding: 8px 14px 12px; font-variant-numeric: tabular-nums; } .receipt div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; } .receipt .sum { border-top: 2px dashed var(--ink); margin-top: 6px; padding-top: 8px; font-size: 18px; font-weight: 800; }
 .notes { list-style: none; margin: 10px 0 0; padding: 0; } .notes li { padding: 4px 10px; margin: 4px 0; background: var(--cream); } .notes .good { background: #dbefdf; } .notes .bad, .notes .warn { background: #fbe0da; color: #7d211b; }

@@ -18,7 +18,7 @@ try {
   const port = await new Promise((ok, no) => { let t = ''; proc.stderr.on('data', d => { const m = (t += d).match(/ws:\/\/127\.0\.0\.1:(\d+)/); if (m) ok(m[1]); }); proc.on('exit', () => no(new Error('เบราว์เซอร์ปิดเอง'))); });
   let page; for (let i = 0; i < 100 && !page; i++) { page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'); if (!page) await sleep(50); }
   ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
-  let id = 0; const wait = new Map();
+  let id = 0; const wait = new Map(), fresh1 = () => E.newGame({ seed: 3, name: 'ห้างทดลอง' });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text); wait.get(m.id)?.(m); wait.delete(m.id); };
   const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (m.error || m.result.exceptionDetails) throw new Error(m.error?.message || m.result.exceptionDetails.exception?.description); return m.result.result.value; };
@@ -144,6 +144,35 @@ try {
     await click('[data-act=drama]:enabled'); if (d.choices[0].result) { check(await ev(`${JSON.stringify(d.choices.map(c => c.result.split('{')[0]).filter(Boolean))}.some(t=>document.querySelector("dialog").textContent.includes(t))||${d.choices.some(c => c.result.startsWith('{'))}`), `ไม่โชว์มุก ${d.id}`); await audit(`ผล ${d.id}`); if (d.id === 'viral') await shot('25-result'); await click('dialog .acts [data-act=close]'); }
   }
   await open({ ...mid, turn: 15, star: 4, eventLog: { concert: 13 }, requests: ['healthy', 'officegang', 'weekend'].map(who => ({ who, shop: E.R[who].want, until: 18 })) }); await click('[data-act=continue]'); await click('[data-act=plaza]'); check(await ev('document.querySelector("[data-id=concert]").disabled&&!document.querySelector("[data-id=foodfair]").disabled'), 'กิจกรรมเดิมไม่พัก'); await audit('กิจกรรมพัก'); await shot('26-regulars');
+  // ปลดล็อกแบรนด์ ทำเนียบร้านค้า นายหน้า และเทียบเชิญ บนจอเล็กและจอปกติ
+  const metaKey = 'paper-mall.meta.v1';
+  const saved = () => ev('localStorage.getItem("paper-mall.save.v1")').then(JSON.parse), body = q => ev(`document.querySelector(${JSON.stringify(q)})?.textContent||''`);
+  const inside = n => ev('[...document.querySelectorAll("dialog .card")].flatMap(c=>{const r=c.getBoundingClientRect();return[...c.children].filter(e=>{const b=e.getBoundingClientRect();return b.left<r.left-1||b.right>r.right+1||b.bottom>r.bottom+1||e.scrollWidth>e.clientWidth+1&&e.tagName!=="svg"}).map(e=>c.textContent.slice(0,30)+" > "+e.className)})').then(o => o.forEach(t => check(false, `${n} ล้นการ์ด ${t}`)));
+  const brand = structuredClone(mid); Object.assign(brand, { cash: 90000, tray: ['boba', 'shoes', 'copy'], newInTray: [], unlockedShops: [], newPlus: true, requests: [] });
+  for (const [w, h] of [[360, 640], [390, 844]]) {
+    const at = `${w}x${h}`; await size(w, h); await open(brand); await click('[data-act=continue]');
+    await click('[data-act=album]'); await click('[data-tab=shops]'); await audit(`ทำเนียบร้าน ${at}`); await inside(at); await shot(`27-album-${at}`);
+    check(await ev('document.querySelectorAll(".card.brand").length') === 27, 'ทำเนียบไม่ครบ 27 ร้าน'); check(+(await body('[data-tab=shops]')).match(/\d+/)[0] === await ev('document.querySelectorAll(".card.brand:not(.locked)").length'), 'เลขในแท็บไม่ตรงร้านที่ปลด'); check(await ev('document.querySelectorAll(".card.locked").length') > 5, 'ไม่มีการ์ดล็อก');
+    check(await ev('!/[{}]|undefined|NaN/.test(document.querySelector("dialog").textContent)'), 'ข้อความหลุดในทำเนียบ'); check((await body('.card.locked')).includes('???'), 'ร้านล็อกไม่ขึ้น ???');
+    check(await ev('document.querySelector(".card.locked .shade svg").matches("svg")&&getComputedStyle(document.querySelector(".card.locked .shade svg")).filter.includes("brightness(0)")'), 'ร้านล็อกไม่เป็นเงาดำ'); check((await body('.card.brand .tags .good')).includes('30%'), 'New Game+ ไม่บอกส่วนลด');
+    await ev('document.querySelector(".card.locked").scrollIntoView({block:"start"})'); await shot(`28-locked-${at}`); await ev('[...document.querySelectorAll(".card.locked")].at(-1).scrollIntoView({block:"end"})'); await shot(`28-locked-end-${at}`);
+    const cash = (await saved()).cash; await click('[data-act=invite][data-id=cafe]'); const sv = await saved(); check(sv.tray[0] === 'cafe' && sv.cash < cash && sv.inviteCooldown === 4, 'เทียบเชิญไม่เข้ารายชื่อ');
+    check((await body('[data-act=invite][data-id=bakery]')).includes('เทิร์น') && await ev('document.querySelector("[data-act=invite][data-id=bakery]").disabled'), 'พักเทียบเชิญไม่ล็อกปุ่ม'); await audit(`พักเชิญ ${at}`); await inside(at); await shot(`29-invited-${at}`); await click('[data-act=close]');
+    await click('[data-act=tray]'); check((await body('.tags .vip')).includes('เชิญมาพิเศษ'), 'ไม่มีป้ายเชิญมาพิเศษ'); await click('[data-act=scout]'); const sc = await saved(); check(sc.refreshCountThisMonth === 1 && sc.tray[0] === 'cafe', 'นายหน้าไม่ทำงาน');
+    await audit(`นายหน้า ${at}`); await inside(at); await ev('document.querySelector("[data-act=scout]").scrollIntoView({block:"end"})'); await shot(`30-scout-${at}`);
+    await open({ ...brand, cash: 100, tray: ['cafe', 'it', 'toys'], invitedShopId: 'cafe', unlockedShops: ['it', 'toys'], newInTray: ['it'] }); await click('[data-act=continue]'); await click('[data-act=tray]');
+    check((await body('.tags .new')).includes('แบรนด์ใหม่') && await ev('!!document.querySelector(".tags .vip")'), 'ป้ายในรายชื่อไม่ครบ'); check(await ev('document.querySelector("[data-act=scout]").disabled') && (await body('[data-act=scout]')).includes('เงินไม่พอ'), 'เงินไม่พอยังจ้างนายหน้าได้'); await audit(`รายชื่อเงินไม่พอ ${at}`); await inside(at); await shot(`31-poor-${at}`);
+  }
+  // อัปเกรดร้านจนปลดล็อก: แถบแจ้งขึ้นด้านบน แล้วทำเนียบเปิดแท็บร้านค้ารอ
+  const tutor = { ...structuredClone(brand), star: 2, rating: 62 }; tutor.shops.forEach(x => { x.level = 1; }); await size(360, 640); await open(tutor); await click('[data-act=continue]'); await click('.slot[data-uid="1"]'); await until('document.querySelector("[data-act=level]")'); await click('[data-act=level]');
+  check((await body('#brand-toast.on')).includes(E.S.tutor.name), 'ไม่แจ้งปลดล็อก'); await until('(()=>{const r=document.querySelector("#brand-toast").getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<innerHeight/2})()'); // แผ่นเลื่อนขึ้นเสร็จแล้วแถบต้องอยู่ด้านบน
+  await shot('32-unlock');
+  if (await ev('document.querySelector("dialog").open')) await click('[data-act=close]'); await click('[data-act=album]'); check(await ev('document.querySelector("[data-tab=shops]").getAttribute("aria-pressed")') === 'true', 'ปลดล็อกแล้วไม่เปิดแท็บร้านค้า'); await click('[data-act=close]');
+  // ทำเนียบถาวรโดนแก้: ห้ามมีสคริปต์และนับเกิน / 1 ดาวไม่มีปุ่มเชิญ / เก็บครบ 27
+  const setMeta = v => ev(`localStorage.setItem(${JSON.stringify(metaKey)},${JSON.stringify(JSON.stringify(v))})`);
+  await open({ ...fresh1() }); await setMeta({ high: 1, combos: [xss], discoveredShops: [xss, '__proto__', 'cinema', 'cinema', null] }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]');
+  check((await body('[data-tab=shops]')).includes('11/27'), `ทำเนียบถาวรนับผิด ${await body('[data-tab=shops]')}`); check(await ev('!window.__pwned&&!document.querySelector("dialog img")&&!document.querySelector("[data-act=invite]")'), 'ทำเนียบถาวรหลุดหรือ 1 ดาวเชิญได้'); await audit('ทำเนียบ 1 ดาว'); await shot('33-star1');
+  await setMeta({ discoveredShops: E.data.shops.map(d => d.id) }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]'); check((await body('dialog')).includes('ครบ 27 ร้าน'), 'เก็บครบแล้วไม่บอก'); await audit('ทำเนียบครบ'); await inside('ครบ'); await shot('34-complete');
   // เซฟพังต้องยังเปิดเกมได้
   await ev('localStorage.setItem("paper-mall.save.v1","{พัง");window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.querySelector("[data-act=start]")'); check(await ev('!!localStorage.getItem("paper-mall.save.v1.broken")'), 'ไม่สำรองเซฟที่พัง');
 } catch (e) { fails.push(e.message); await snap?.('99-fail').catch(() => {}); } finally {
