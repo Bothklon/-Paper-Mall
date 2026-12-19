@@ -1,7 +1,7 @@
 // ภาพ SVG ทั้งหมดวาดด้วยโค้ด ตัวละครใช้สัดส่วนและเส้นหมึกฐาน V4 (กรอบ 100x170)
 // ภาพร้านจริงอยู่ที่ shop-scenes.js ร้านที่ยังไม่มีฉากจะใช้ภาพชั่วคราวจาก draft()
 import { hasScene, shopScene } from './shop-scenes.js';
-import { traffic } from './vehicles.js';
+import { traffic, parade } from './vehicles.js';
 const INK = '#231A14', CREAM = '#FFFDF7';
 const SKIN = [['#f0cbaa', '#deb998'], ['#e0ad83', '#c9946b'], ['#c98f66', '#ad7550']];
 const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -271,7 +271,7 @@ function streetArt(s, E, w) {
   const bus = `<g transform="translate(34,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-25 -2h50v25h-50z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="18" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">BUS</text></g>`;
   // ไม่มีชั้นใต้ดิน: ถนนกินลงไปในพื้นดินอีกเลน มีชั้นใต้ดิน: ถนนจบพอดีหลังคาชั้น B1 (ค่า: ขอบถนน เส้นประ พื้นล้อ)
   const [end, dash, wheel] = E.builtFloors(s).some(f => f[0] === 'B') ? [DIM.street, 62, 87] : [128, 78, 115];
-  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="${end - 42}" fill="#6d747a"/><path d="M-3000 43h6000" stroke="#50585c" stroke-width="2"/><path d="M-3000 ${dash}h6000" stroke="#f4e6a8" stroke-width="3" stroke-dasharray="28 20"/><path d="M-3000 ${end - 1.5}h6000" stroke="#d9cfba" stroke-width="3"/>${bus}${stage}${traffic(w, wheel, E.has(s, 'bus'), E.has(s, 'songthaew'))}`;
+  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="${end - 42}" fill="#6d747a"/><path d="M-3000 43h6000" stroke="#50585c" stroke-width="2"/><path d="M-3000 ${dash}h6000" stroke="#f4e6a8" stroke-width="3" stroke-dasharray="28 20"/><path d="M-3000 ${end - 1.5}h6000" stroke="#d9cfba" stroke-width="3"/>${bus}${s.feverOn || s.event ? parade(w, s.feverOn ? 6 : 5, person) : ''}${stage}${traffic(w, wheel, E.has(s, 'bus'), E.has(s, 'songthaew'), person)}`;
 }
 // ขั้นบันไดเลื่อนทีละ 1 ช่วงพอดี วนแล้วจึงไม่เห็นรอยต่อ
 function escArt(st) {

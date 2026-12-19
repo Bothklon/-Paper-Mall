@@ -50,7 +50,49 @@ export const songthaewCar = () => ground(3, 132)
   + k(R(4, -25, 4, 6), '#d9382e', 1.1) + k('M125-24q6 1 6 7h-6z', '#fff3b8', 1.3) + k('M102-35h6v7h-5z', '#2b3438', 1.2);
 
 // สเกลจริงเทียบคนหน้าร้านชั้น F1 (สูง 55): เก๋งกับแท็กซี่ .95 เท่า สองแถว 1.15 เท่า รถเมล์ 1.45 เท่า
-// หนึ่งรอบมี 6 คิว คิวละ 22 วินาที ผ่านจอทีละคัน ที่เหลือถนนโล่งและซ่อนรถไว้ไม่ให้เครื่องวาด (จังหวะอยู่ที่ pm-pass ใน paper.css)
 const CARS = { bus: [1.27, busCar], taxi: [1.18, taxiCar], sedan: [1.18, sedanCar], song: [1.19, songthaewCar] };
 const queue = (bus, song) => (bus ? (song ? 'bus song bus taxi bus song' : 'bus sedan bus taxi bus sedan') : song ? 'bus song taxi bus song taxi' : 'bus sedan taxi bus sedan taxi').split(' ');
-export const traffic = (w, y, bus, song) => queue(bus, song).map((n, i) => { const [s, car] = CARS[n]; return `<g transform="translate(-400,${y}) scale(${s})"><g class="fx-bus" data-car="${n}" style="--go:${((w + 500) / s).toFixed(1)}px;--i:${i}">${car()}</g></g>`; }).join('');
+// จังหวะถนน (วินาที): คันที่วิ่งผ่านใช้คิวละ 22 คันที่แวะป้ายได้เวลาเพิ่มเท่าที่จอด ถนนโล่งระหว่างคันจึงเท่าเดิม
+// ช่วงที่ไม่มีรถจะซ่อนรถไว้ คีย์เฟรมสร้างตามความยาวรอบจริง เพราะแต่ละอัปเกรดรอบยาวไม่เท่ากัน
+const RUN = 6.3, SLOT = 22, HOLD = 1.8, BRAKE = 90, STOP = 408; // STOP = ระยะจากจุดปล่อยรถถึงป้าย BUS
+const px = n => `translateX(calc(var(--u) * ${n.toFixed(1)}))`;
+export function traffic(w, y, bus, song, person) {
+  const go = w + 500, v = go / RUN, slow = 2 * BRAKE / v, extra = HOLD + slow, stops = n => (n === 'bus' && bus) || n === 'song';
+  let T = 0; const list = queue(bus, song).map(n => { const at = T; T += SLOT + (stops(n) ? extra : 0); return { n, at }; });
+  const p = t => `${(t / T * 100).toFixed(3)}%`, hide = (end) => `${p(end)} { transform: ${px(go)}; opacity: 1; } ${p(end + .02)}, 100% { transform: ${px(go)}; opacity: 0; }`;
+  const a = (STOP - BRAKE) / v, b = a + slow, c = b + HOLD, d = c + slow;
+  let css = `@keyframes pm-pass { 0% { transform: ${px(0)}; opacity: 1; } ${hide(RUN)} }`;
+  let o = '';
+  const halts = list.filter(q => stops(q.n));
+  if (halts.length) {
+    css += `@keyframes pm-stop { 0% { transform: ${px(0)}; opacity: 1; } ${p(a)} { transform: ${px(STOP - BRAKE)}; animation-timing-function: cubic-bezier(.333, .667, .667, 1); } ${p(b)}, ${p(c)} { transform: ${px(STOP)}; } ${p(c)} { animation-timing-function: cubic-bezier(.333, 0, .667, .333); } ${p(d)} { transform: ${px(STOP + BRAKE)}; } ${hide(RUN + extra)} }`;
+    // ผู้โดยสาร 2 ชุดสลับกันลงรถ เดินก้าวละ 13 ไปทางซ้ายแล้วเข้าประตูข้างลิฟต์
+    css += [0, 1].map(set => `@keyframes pm-alight${set} { 0% { opacity: 0; } ${halts.filter((_, i) => i % 2 === set).map(({ at }) => {
+      const t0 = at + b + .25, step = .34, n = 8, at2 = (i, x, yy, r, op = 1) => `${p(t0 + i * step)} { transform: translate(${x}px, ${yy}px) rotate(${r}deg); opacity: ${op}; }`;
+      return `${p(t0 - .01)} { transform: none; opacity: 0; }` + Array.from({ length: n * 2 + 1 }, (_, i) => at2(i / 2, -i * 6.5, i % 2 ? -3 : 0, i % 2 ? 0 : i % 4 ? 3 : -3)).join(' ') + at2(n + 2, -118, -26, 0) + at2(n + 2.6, -118, -30, 0, 0);
+    }).join(' ')} 100% { opacity: 0; } }`).join('');
+    o += PASSENGERS.map((set, k) => set.map((look, i) => `<g transform="translate(${124 + i * 24},${[41, 37, 43][i]})"><g class="fx-ped" style="--T:${T.toFixed(2)}s;--at:${(i * .3).toFixed(1)}s;animation-name:pm-alight${k}">${folk(person, look)}</g></g>`).join('')).join('');
+  }
+  o += list.map(({ n, at }) => { const [s, car] = CARS[n]; return `<g transform="translate(-400,${y}) scale(${s})"><g class="fx-bus" data-car="${n}" style="--u:${(1 / s).toFixed(4)}px;--T:${T.toFixed(2)}s;--at:${at.toFixed(2)}s${stops(n) ? ';animation-name:pm-stop' : ''}">${car()}</g></g>`; }).join('');
+  return `<style>${css}</style>${o}`;
+}
+
+// ---------- คนบนฟุตบาท: ขนาดเท่าคนหน้าร้านชั้น F1 เท้าอยู่ที่ (0,0) ----------
+const folk = (person, look, mood = 'happy') => `<g transform="scale(.335) translate(-50,-170)">${person(look, mood)}</g>`;
+const PASSENGERS = [
+  [{ hair: 'side', top: '#7fa3bd', acc: ['tie'], prop: 'phone', skin: 1 }, { hair: 'fringe', back: 'tails', top: '#fffaf0', legs: '#34466e', skirt: 1, prop: 'bag' }, { hair: 'thin', hc: '#b5b0a8', top: '#8aa66a', prop: 'bag', skin: 2 }],
+  [{ hair: 'side', back: 'bun', hc: '#51382c', top: '#c98a5a', legs: '#5f7f6a', skirt: 1, prop: 'bag', skin: 1 }, { hair: 'spiky', hc: '#5f4030', top: '#7fb08a', prop: 'bear' }, { hair: 'side', back: 'bob', hc: '#5a3a2a', top: '#e4a08a', legs: '#3d3c55', prop: 'mug' }],
+];
+const SHOPPERS = [
+  { hair: 'side', back: 'long', hc: '#8c5a35', top: '#9a4f86', legs: '#33304a', skirt: 1, acc: ['pearls'], prop: 'bag' },
+  { hair: 'spiky', hc: '#2b2422', top: '#f0c04c', legs: '#34466e', skin: 1, up: 1 },
+  { hair: 'fringe', back: 'bob', hc: '#6b4433', top: '#d95f43', legs: '#3d3c55', skirt: 1, prop: 'bag' },
+  { hair: 'short', top: '#6f9bb8', legs: '#8a6a45', prop: 'phone', skin: 2 },
+  { hair: 'fringe', back: 'pony', hc: '#4a2c22', top: '#a9d8cc', legs: '#e58aa0', skirt: 1, up: 1 },
+  { hair: 'side', hc: '#3a2a22', top: '#5f9a6b', prop: 'popcorn', skin: 1 },
+];
+// กลุ่มคนแห่เข้าห้างช่วงนาทีทองหรือมีงานลาน: เดินจากขวาไปประตูฝั่งลิฟต์ อยู่หลังป้ายลาน ชื่องานจึงอ่านออกตลอด
+export function parade(w, n, person) {
+  const go = w + 10, T = go / 62;
+  return SHOPPERS.slice(0, n).map((look, i) => `<g transform="translate(${w + 50},${[38, 43, 36, 42, 39, 43][i]})"><g class="fx-crowd" style="--go:${-go}px;--T:${T.toFixed(2)}s;--i:${i}"><g class="fx-hop" style="--i:${i}">${folk(person, look)}</g></g></g>`).join('');
+}
