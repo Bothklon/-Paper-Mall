@@ -1,0 +1,101 @@
+// เปิดเกมจริงใน Edge/Chrome แบบไม่มีหน้าจอ เล่นด้วยการกดจริง ตรวจเลย์เอาต์ และถ่ายภาพ: npm run test:ui [โฟลเดอร์ภาพ]
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serve } from './serve.mjs';
+import { E } from './load.mjs';
+import { play } from './sim.mjs';
+
+const out = process.argv[2]; if (out) mkdirSync(out, { recursive: true });
+const exe = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
+if (!exe) { console.error('ไม่พบเบราว์เซอร์ ตั้ง BROWSER_PATH ก่อน'); process.exit(2); }
+const web = await serve(), prof = mkdtempSync(join(tmpdir(), 'mall-')), sleep = ms => new Promise(r => setTimeout(r, ms)), errors = [], fails = [];
+const proc = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const check = (ok, what) => { if (!ok) fails.push(what); };
+let ws, snap;
+try {
+  const port = await new Promise((ok, no) => { let t = ''; proc.stderr.on('data', d => { const m = (t += d).match(/ws:\/\/127\.0\.0\.1:(\d+)/); if (m) ok(m[1]); }); proc.on('exit', () => no(new Error('เบราว์เซอร์ปิดเอง'))); });
+  let page; for (let i = 0; i < 100 && !page; i++) { page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page'); if (!page) await sleep(50); }
+  ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  let id = 0; const wait = new Map();
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text); wait.get(m.id)?.(m); wait.delete(m.id); };
+  const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const ev = async x => { const m = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (m.error || m.result.exceptionDetails) throw new Error(m.error?.message || m.result.exceptionDetails.exception?.description); return m.result.result.value; };
+  const until = async x => { for (let i = 0; i < 160; i++) { if (await ev(x).catch(() => false)) return; await sleep(25); } throw new Error(`รอไม่เจอ: ${x}`); };
+  const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < 600 });
+  const motion = v => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: v }] });
+  const open = async save => {
+    await ev('window.__old=1').catch(() => {});
+    if (save !== undefined) await ev(`localStorage.clear();${save ? `localStorage.setItem('paper-mall.save.v1',${JSON.stringify(JSON.stringify(save))})` : ''}`);
+    await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.documentElement.dataset.ready==="1"');
+  };
+  const click = async q => { // กดด้วยพิกัดจริง เพื่อจับปุ่มที่โดนบัง
+    await ev('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))'); // รอแผ่นเลื่อนเข้าที่ก่อนวัดพิกัด
+    const p = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(q)});if(!e)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,h=document.elementFromPoint(x,y);return{x,y,hit:!!h&&(e.contains(h)||h.contains(e)&&h.closest('[data-act]')===e.closest('[data-act]')),by:h?.outerHTML.slice(0,90)}})()`);
+    if (!p) throw new Error(`ไม่พบ ${q}`); if (!p.hit) throw new Error(`ปุ่มโดนบัง ${q}: ${p.by}`);
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+  };
+  const shot = async n => { if (!out) return; await sleep(230); const m = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, `${n}.png`), Buffer.from(m.result.data, 'base64')); };
+  snap = shot;
+  const audit = async n => {
+    const bad = await ev(`(()=>{const o=[],seen=e=>{const r=e.getBoundingClientRect();return r.width&&r.height};
+      if(document.documentElement.scrollWidth>innerWidth)o.push('ล้นแนวนอน');
+      const root=document.querySelector('dialog[open]')||document;
+      for(const b of root.querySelectorAll('button'))if(seen(b)){const r=b.getBoundingClientRect();if(r.height<43.5||r.width<43.5)o.push('ปุ่มเล็ก '+b.textContent+Math.round(r.width)+'x'+Math.round(r.height));if(r.left<-1||r.right>innerWidth+1)o.push('ปุ่มหลุดจอ '+b.textContent);if(b.scrollWidth>b.clientWidth+1)o.push('ข้อความล้นปุ่ม '+b.textContent)}
+      const w=document.createTreeWalker(root===document?document.body:root,4);while(w.nextNode()){const e=w.currentNode.parentElement;if(!w.currentNode.data.trim()||e.closest('svg,script,noscript,#toast,dialog:not([open])'))continue;if(parseFloat(getComputedStyle(e).fontSize)<14)o.push('ตัวหนังสือเล็ก '+w.currentNode.data)}
+      const m=document.querySelector('#world').getCTM();if(Math.abs(m.a-m.d)>1e-4)o.push('สเกลไม่เท่ากัน');return o})()`);
+    bad.forEach(b => check(false, `${n}: ${b}`));
+  };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'crypto.getRandomValues=a=>a.fill(5)' }); // สุ่มคงที่ ผลตรวจจะได้ซ้ำเดิม
+  await motion('reduce');
+  await size(390, 844); await send('Page.navigate', { url: web.url }); await until('document.documentElement.dataset.ready==="1"');
+
+  // เล่นจริงตั้งแต่หน้าแรก
+  await open(null); await shot('01-title'); await audit('หน้าแรก'); await click('[data-act=start]'); await shot('02-turn1'); await audit('เทิร์น 1');
+  await click('[data-act=tray]'); await shot('03-tray'); await audit('รับร้าน'); await click('[data-act=pickShop]:enabled'); await shot('04-placing');
+  await click('.slot.can'); check(await ev('document.querySelectorAll("[data-uid]").length') === 2, 'วางร้านไม่สำเร็จ');
+  await click('.slot:not([data-uid])'); await click('[data-act=putHere]:enabled'); check(await ev('document.querySelectorAll("[data-uid]").length') === 3, 'วางจากล็อกว่างไม่สำเร็จ');
+  await click('.esc'); await click('[data-act=buyOne]'); check(!await ev('!!document.querySelector(".esc.off")'), 'ซ่อมบันไดไม่สำเร็จ');
+  await click('.slot[data-uid]'); await shot('05-shop'); await audit('แผ่นร้าน'); await click('[data-act=close]');
+  for (const [a, n] of [['build', 'ต่อเติม'], ['plaza', 'กิจกรรม'], ['goal', 'เป้าหมาย'], ['album', 'ทำเนียบ'], ['settings', 'ตั้งค่า']]) { await click(`[data-act=${a}]`); await audit(n); if (a !== 'goal') await shot(`06-${a}`); await click('[data-act=close]'); }
+  await click('[data-act=end]'); await until('document.querySelector("[data-act=drama],dialog[open] .acts [data-act=close]")');
+  if (await ev('!!document.querySelector("dialog[open] .acts [data-act=close]")')) { await click('dialog .acts [data-act=close]'); await until('document.querySelector("[data-act=drama]")'); }
+  await shot('07-drama'); await audit('ดราม่า'); await click('[data-act=drama]');
+  await click('[data-act=end]'); await until('document.querySelector(".receipt .sum")'); await shot('08-receipt'); await audit('ใบสรุป'); await click('dialog .acts [data-act=close]');
+  const before = await ev('localStorage.getItem("paper-mall.save.v1")'); check(JSON.parse(before).turn === 3, 'เทิร์นไม่เดินเป็น 3');
+  await open(); await click('[data-act=continue]'); check(await ev('localStorage.getItem("paper-mall.save.v1")') === before, 'เซฟเปลี่ยนหลังรีเฟรช');
+  // รหัสเซฟ: รหัสเสียต้องไม่ทับของเดิม รหัสจริงโหลดกลับได้
+  await click('[data-act=settings]'); await ev('document.querySelector("#code").value="PM1.bad"'); await click('[data-act=import]'); check(await ev('localStorage.getItem("paper-mall.save.v1")') === before, 'รหัสเสียไปแก้เซฟ');
+  await ev(`document.querySelector("#code").value=${JSON.stringify(E.exportSave(JSON.parse(before)))}`); await click('[data-act=import]'); await click('[data-act=importYes]'); check(JSON.parse(await ev('localStorage.getItem("paper-mall.save.v1")')).cash === JSON.parse(before).cash, 'โหลดรหัสแล้วเงินไม่ตรง');
+  // ซูม ปัด และจำค่า
+  const ctm = () => ev('(()=>{const m=document.querySelector("#world").getCTM();return[m.a,m.d,m.e,m.f]})()');
+  const z0 = await ctm(); await click('[data-act=zoomIn]'); const z1 = await ctm(); check(z1[0] > z0[0] * 1.2 && Math.abs(z1[0] - z1[1]) < 1e-5, 'ซูมเข้าไม่คงสัดส่วน');
+  const st = await ev('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()');
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: st[0], y: st[1], button: 'left', clickCount: 1 }); for (let i = 1; i < 6; i++) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: st[0] + i * 8, y: st[1], button: 'left', buttons: 1 }); await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: st[0] + 40, y: st[1], button: 'left', clickCount: 1 });
+  check((await ctm())[2] > z1[2] + 10, 'ปัดไม่เลื่อน'); check(!await ev('document.querySelector("dialog").open'), 'ปัดแล้วไปเปิดร้าน');
+  const touch = (type, d) => send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x: st[0] - d, y: st[1], id: 0 }, { x: st[0] + d, y: st[1], id: 1 }] : [] });
+  const z2 = await ctm(); await touch('touchStart', 80); await touch('touchMove', 70); await touch('touchMove', 60); await touch('touchEnd', 0); check((await ctm())[0] < z2[0], 'สองนิ้วหุบไม่ซูมออก');
+  await click('[data-act=zoomIn]'); const z3 = await ctm(); await open(); await click('[data-act=continue]'); check(Math.abs((await ctm())[0] - z3[0]) < .01, 'ไม่จำค่าซูม');
+
+  // ตึกใหญ่ช่วงท้ายเกม และจอหลายขนาด
+  const big = play('smart', 1, 64).s; big.drama = null; big.ended = null;
+  const mid = E.newGame({ seed: 4, name: 'ห้างทดลอง' }); Object.assign(mid, { turn: 14, star: 2, rating: 62, cash: 42000, fever: 100, shops: [['books', 'F1', 0], ['cafe', 'F1', 1], ['bakery', 'F1', 2], ['bbq', 'F2', 0], ['clothes', 'F2', 1], ['arcade', 'F2', 2]].map(([i, floor, slot], n) => ({ uid: n + 1, id: i, floor, slot, level: 1 + n % 3, bad: 0, age: 1, earned: 0, last: 0 })) });
+  for (const [w, h] of [[360, 640], [390, 660], [390, 844], [1280, 800]]) for (const [n, sv] of [['mid', mid], ['big', big]]) {
+    await size(w, h); await open(sv); await click('[data-act=continue]'); await audit(`${n} ${w}x${h}`); await shot(`10-${n}-${w}x${h}`);
+    check(await ev('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return r.height/innerHeight>.5})()'), `พื้นที่ตึกน้อยไป ${w}x${h}`);
+  }
+  await size(360, 640); await open(mid); await click('[data-act=continue]'); await click('[data-act=fever]'); check(await ev('!!document.querySelector(".hot")'), 'Fever ไม่ติด'); await shot('11-fever');
+  for (const a of ['tray', 'build', 'plaza', 'album']) { await click(`[data-act=${a}]`); await audit(`${a} 360`); await click('[data-act=close]'); }
+  // สิ้นปีและฉากจบ
+  const last = structuredClone(big); last.turn = 72; last.endless = false; await open(last); await click('[data-act=continue]'); await click('[data-act=end]');
+  for (let i = 0; i < 5 && !await ev('!!document.querySelector("[data-act=newPlus]")'); i++) { await until('document.querySelector("dialog[open] .acts button")'); if (await ev('!!document.querySelector(".me")')) { await shot('12-year'); await audit('สิ้นปี'); } if (await ev('!!document.querySelector("dialog .acts [data-act=close]")')) await click('dialog .acts [data-act=close]'); await sleep(60); }
+  await shot('13-ending'); await audit('ฉากจบ'); await click('[data-act=endless]'); check(JSON.parse(await ev('localStorage.getItem("paper-mall.save.v1")')).endless, 'Endless ไม่เริ่ม');
+  // เซฟพังต้องยังเปิดเกมได้
+  await ev('localStorage.setItem("paper-mall.save.v1","{พัง");window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.querySelector("[data-act=start]")'); check(await ev('!!localStorage.getItem("paper-mall.save.v1.broken")'), 'ไม่สำรองเซฟที่พัง');
+} catch (e) { fails.push(e.message); await snap?.('99-fail').catch(() => {}); } finally {
+  const gone = new Promise(r => proc.once('exit', r)); ws?.close(); proc.kill(); web.close(); await Promise.race([gone, sleep(3000)]);
+  try { rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* Windows ยังจับไฟล์อยู่ ปล่อยให้ระบบล้างเอง */ }
+}
+[...new Set(fails)].forEach(f => console.log('ไม่ผ่าน:', f)); errors.forEach(e => console.log('error:', e));
+console.log(fails.length || errors.length ? 'UI ไม่ผ่าน' : 'UI ผ่านทั้งหมด'); process.exitCode = fails.length || errors.length ? 1 : 0;

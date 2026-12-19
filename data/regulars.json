@@ -1,0 +1,12 @@
+[
+{"id":"mint","name":"น้องมิ้นท์","group":"student","favs":["boba","stationery"],"want":"boba","turns":4,"ask":"อยากกินชานมไข่มุกหลังเลิกเรียน","reward":{"cash":2000,"rating":3},"perk":{"groupTraffic":5},"perkText":"Traffic นักเรียน +5 ถาวร"},
+{"id":"ek","name":"พี่เอก","group":"worker","favs":["cafe","books"],"want":"cafe","turns":4,"ask":"ขอคาเฟ่เงียบๆ ไว้นั่งปั่นงานหน่อย","reward":{"cash":2500,"rating":3},"perk":{"ratingOnce":5},"perkText":"รีวิวลงบล็อก เรตติ้ง +5"},
+{"id":"somsri","name":"แม่บ้านสมศรี","group":"family","favs":["twenty","market"],"want":"market","turns":6,"ask":"อยากได้ซูเปอร์มาร์เก็ตไว้ซื้อของเข้าบ้าน","reward":{"cash":4000,"rating":4},"perk":{"groupTraffic":8},"perkText":"Traffic ครอบครัว +8 ถาวร"},
+{"id":"ball","name":"น้องบอล","group":"student","favs":["arcade","figures"],"want":"arcade","turns":5,"ask":"ห้างนี้ขาดร้านเกมตู้ได้ไง!","reward":{"cash":3000,"fever":30},"perk":{"feverMul":1.1},"perkText":"Fever ขึ้นไวขึ้น +10% ถาวร"},
+{"id":"gift","name":"พี่กิ๊ฟ","group":"worker","favs":["clothes","nails"],"want":"nails","turns":5,"ask":"อยากทำเล็บสวยๆ ใกล้ที่ทำงาน","reward":{"cash":3500,"rating":3},"perk":{"catGp":["fashion",1.05]},"perkText":"GP หมวดแฟชั่น +5% ถาวร"},
+{"id":"tu","name":"ลุงตู่","group":"family","favs":["foodcourt","bbq"],"want":"bbq","turns":5,"ask":"เย็นนี้พาลูกหลานไปกินหมูกระทะร้านไหนดี","reward":{"cash":3500,"traffic":10},"perk":{"catGp":["food",1.05]},"perkText":"GP หมวดอาหาร +5% ถาวร"},
+{"id":"dara","name":"คุณหญิงดารา","group":"vip","favs":["spa","clinic"],"want":"clinic","turns":6,"ask":"อยากได้คลินิกเสริมความงามระดับพรีเมียม","reward":{"cash":8000,"rating":5},"perk":{"groupTraffic":6},"perkText":"Traffic สายเปย์ +6 ถาวร"},
+{"id":"fah","name":"น้องฟ้า","group":"student","favs":["tutor","copy"],"want":"tutor","turns":5,"ask":"ใกล้สอบแล้ว ขอที่เรียนพิเศษในห้างที","reward":{"cash":3000,"rating":3},"perk":{"catGp":["know",1.08]},"perkText":"GP หมวดความรู้ +8% ถาวร"},
+{"id":"keng","name":"เฮียเก่ง","group":"vip","favs":["perfume","it"],"want":"it","turns":5,"ask":"มือถือพัง อยากได้ร้านไอทีดีๆ ในห้าง","reward":{"cash":4500,"rating":3},"perk":{"vipSpend":1.1},"perkText":"กำลังซื้อสายเปย์ +10% ถาวร"},
+{"id":"punpun","name":"ครอบครัวน้องปันปัน","group":"family","favs":["cinema","toys","dessert"],"want":"cinema","turns":6,"ask":"วันหยุดอยากพาลูกมาดูหนังในห้างนี้","reward":{"cash":6000,"rating":5},"perk":{"groupTraffic":10},"perkText":"Traffic ครอบครัว +10 ถาวร"}
+]

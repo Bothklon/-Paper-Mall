@@ -1,0 +1,10 @@
+[
+{"id":"chill","name":"โซนชิลล์สายคาเฟ่","shops":["books","cafe","bakery"],"fx":{"gpMul":1.25,"rating":1},"text":"GP ทั้งชั้น +25% · เรตติ้ง +1/เทิร์น"},
+{"id":"feast","name":"โซนสายกินจัดเต็ม","shops":["bbq","boba","dessert"],"fx":{"floorTraffic":1.3},"text":"คนขึ้นชั้นนี้ +30%"},
+{"id":"nerd","name":"โซนสายเนิร์ด","shops":["arcade","figures","it"],"fx":{"feverMul":1.5},"text":"Fever ขึ้นไว x1.5"},
+{"id":"fashion","name":"โซนสายแฟชั่น","shops":["clothes","shoes","nails"],"fx":{"gpRate":0.25},"text":"อัตรา GP เพิ่มเป็น 25%"},
+{"id":"family","name":"โซนครอบครัววันหยุด","shops":["market","toys","foodcourt"],"fx":{"traffic":15},"text":"Traffic ฐาน +15/เทิร์น","wing":true},
+{"id":"luxury","name":"โซนพักผ่อนหรู","shops":["spa","clinic","perfume"],"fx":{"rentMul":1.3},"text":"ค่าเช่าชั้นนี้ +30%"},
+{"id":"movie","name":"โซนดูหนังกินข้าว","shops":["cinema","fastfood","dessert"],"fx":{"gpMul":1.3,"rating":1},"text":"GP ทั้งชั้น +30% · เรตติ้ง +1/เทิร์น","wing":true},
+{"id":"study","name":"โซนเด็กเรียน","shops":["tutor","stationery","copy"],"fx":{"schoolGpMul":1.4},"text":"หน้าเปิดเทอม GP +40%"}
+]
