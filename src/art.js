@@ -1,7 +1,7 @@
 // ภาพ SVG ทั้งหมดวาดด้วยโค้ด ตัวละครใช้สัดส่วนและเส้นหมึกฐาน V4 (กรอบ 100x170)
 // ภาพร้านจริงอยู่ที่ shop-scenes.js ร้านที่ยังไม่มีฉากจะใช้ภาพชั่วคราวจาก draft()
 import { hasScene, shopScene } from './shop-scenes.js';
-import { traffic, parkedSongthaew } from './vehicles.js';
+import { traffic } from './vehicles.js';
 const INK = '#231A14', CREAM = '#FFFDF7';
 const SKIN = [['#f0cbaa', '#deb998'], ['#e0ad83', '#c9946b'], ['#c98f66', '#ad7550']];
 const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -214,7 +214,7 @@ export const CAT = { food: ['#f7d9ae', '#d95f43'], fashion: ['#f3d3da', '#a84370
 export const star = (on, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.700 6 6.300.600-4.800 4.300 1.500 6.400L10 14.900 4.300 18.300l1.500-6.400L1 7.600 7.300 7z" fill="${on ? '#ffc845' : '#0002'}" stroke="${on ? '#9a5b12' : '#fff8'}" stroke-width="1.300" stroke-linejoin="round"/></svg>`;
 
 // ---------- ตึกผ่าซีก ----------
-export const DIM = { core: 60, slot: 150, floor: 104, right: 10, roof: 96, street: 64 };
+export const DIM = { core: 60, slot: 150, floor: 104, right: 10, roof: 80, street: 88 };
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // จังหวะเฉพาะตัว: คำนวณจากเลขประจำตัว จึงต่างกันทุกคนแต่ไม่กระโดดเมื่อวาดฉากใหม่
@@ -269,8 +269,9 @@ function streetArt(s, E, w) {
   const stage = art ? `<g class="plaza"><path d="M${mid - 96} 1h192v33H${mid - 96}z" fill="${art[0]}"/><path d="M${mid - 96} 1h192v4H${mid - 96}z" fill="#ffc845"/><text x="${mid}" y="27" text-anchor="middle" class="sign">${art[1]}</text></g>`
     : `<g class="plaza"><path d="M${mid - 74} 4h148v30H${mid - 74}z" fill="#fff6e2" stroke="#b9a88c" stroke-width="1.500"/><text x="${mid}" y="26" text-anchor="middle" font-size="20" font-weight="700" fill="#5b4a3a">ลานกิจกรรม</text></g>`;
   const bus = `<g transform="translate(34,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-25 -2h50v25h-50z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="18" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">BUS</text></g>`;
-  const van = E.has(s, 'songthaew') ? parkedSongthaew(w - 68) : '';
-  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="22" fill="#6d747a"/><path d="M-3000 53h6000" stroke="#f4e6a8" stroke-width="2" stroke-dasharray="18 14"/>${bus}${stage}${van}${traffic(w, E.has(s, 'songthaew'))}`;
+  // ไม่มีชั้นใต้ดิน: ถนนกินลงไปในพื้นดินอีกเลน มีชั้นใต้ดิน: ถนนจบพอดีหลังคาชั้น B1 (ค่า: ขอบถนน เส้นประ พื้นล้อ)
+  const [end, dash, wheel] = E.builtFloors(s).some(f => f[0] === 'B') ? [DIM.street, 62, 87] : [128, 78, 115];
+  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="${end - 42}" fill="#6d747a"/><path d="M-3000 43h6000" stroke="#50585c" stroke-width="2"/><path d="M-3000 ${dash}h6000" stroke="#f4e6a8" stroke-width="3" stroke-dasharray="28 20"/><path d="M-3000 ${end - 1.5}h6000" stroke="#d9cfba" stroke-width="3"/>${bus}${stage}${traffic(w, wheel, E.has(s, 'bus'), E.has(s, 'songthaew'))}`;
 }
 // ขั้นบันไดเลื่อนทีละ 1 ช่วงพอดี วนแล้วจึงไม่เห็นรอยต่อ
 function escArt(st) {
@@ -283,7 +284,8 @@ export function world(E, s) {
   const W = DIM.core + DIM.slot * slots + DIM.right, up = fl.filter(f => f[0] === 'F').reverse(), down = fl.filter(f => f[0] === 'B').reverse();
   const baseW = f => DIM.core + DIM.slot * E.slotCount(s, f) + 12, top = baseW(up[0]), streetY = DIM.roof + up.length * DIM.floor;
   const y = {}; up.forEach((f, i) => { y[f] = DIM.roof + i * DIM.floor; }); down.forEach((f, i) => { y[f] = streetY + DIM.street + i * DIM.floor; });
-  const H = streetY + DIM.street + down.length * DIM.floor + (down.length ? 12 : 0);
+  // ตึก 3 ชั้นขึ้นไปที่ไม่มีใต้ดิน พื้นที่ดินเหลือน้อย ต้องนับถนนทั้งเส้นไว้ในฉาก ล้อรถจึงไม่ตกขอบจอ
+  const H = streetY + (down.length ? DIM.street + down.length * DIM.floor + 4 : up.length > 2 ? 118 : DIM.street);
   let o = `<defs><clipPath id="ramp"><path d="M14 103L45 59l9 0v8h-6L24 103z"/></clipPath></defs><g class="far">${[-560, -430, -330, -210, -90, 40, 170, 300, 420, 540, 690, 820].map((x, i) => `<rect x="${x}" y="${streetY - 330 - (i * 97) % 230}" width="${84 + i % 3 * 18}" height="620" fill="${i % 2 ? '#a9cfd0' : '#b9dad6'}"/>`).join('')}${[430, 560, 330, 690, 500].map((u, i) => `<g transform="translate(-240,${streetY - u})"><g class="fx-cloud" style="--go:${W + 480}px;--t:${[46, 58, 52, 41, 60][i]}s;--d:${[-9, -31, -38, -20, -52][i]}s;--rest:${Math.round((W + 480) * [.2, .53, .73, .49, .87][i])}px"><path d="M0 0q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7" opacity=".85"/></g></g>`).join('')}</g>`;
   if (E.has(s, 'condo')) o += `<g transform="translate(${W + 10},${streetY - 250})"><path d="M0 0h80v250H0z" fill="#e9b596"/>${Array.from({ length: 18 }, (_, i) => `<rect x="${10 + i % 3 * 22}" y="${14 + Math.floor(i / 3) * 34}" width="14" height="20" fill="#7fb4ba"/>`).join('')}</g>`;
   if (E.has(s, 'office')) o += `<g transform="translate(-96,${streetY - 290})"><path d="M0 0h88v290H0z" fill="#7fa3bd"/>${Array.from({ length: 8 }, (_, i) => `<path d="M8 ${16 + i * 32}h72v14H8z" fill="#d9eef0"/>`).join('')}</g>`;
@@ -296,9 +298,9 @@ export function world(E, s) {
     o += `<path d="M0 ${DIM.roof - 22}h${top}" stroke="#5f8f8c" stroke-width="3"/>${Array.from({ length: Math.floor(top / 20) }, (_, i) => `<path d="M${6 + i * 20} ${DIM.roof - 22}v14" stroke="#5f8f8c" stroke-width="2"/>`).join('')}`;
     if (E.has(s, 'garden')) o += [signW + 22, signW + 48].map(x => `<g transform="translate(${x},${DIM.roof - 10})">${tree(0)}</g>`).join('');
     if (E.has(s, 'beer')) o += `<g transform="translate(${top - 64},${DIM.roof - 48})"><path d="M0 12L28 0l28 12z" fill="#e8a33c"/><path d="M26 10h4v30h-4z" fill="#8a5a3c"/><path d="M10 24h36v4H10z" fill="#8a5a3c"/></g>`;
-    if (E.has(s, 'heli')) o += `<g transform="translate(${top / 2 + 26},${DIM.roof - 78})"><path d="M0 10q0-12 22-12 12 0 16 10l26-4v6l-26 8H12Q0 18 0 10z" fill="#c2463c"/><path d="M4 8q2-7 12-7v8z" fill="#d9eef0"/><path d="M-12-8h66" stroke="#50585c" stroke-width="3"/><path d="M8 22h28" stroke="#50585c" stroke-width="2.500"/></g>`;
+    if (E.has(s, 'heli')) o += `<g transform="translate(${top / 2 + 26},${DIM.roof - 66})"><path d="M0 10q0-12 22-12 12 0 16 10l26-4v6l-26 8H12Q0 18 0 10z" fill="#c2463c"/><path d="M4 8q2-7 12-7v8z" fill="#d9eef0"/><path d="M-12-8h66" stroke="#50585c" stroke-width="3"/><path d="M8 22h28" stroke="#50585c" stroke-width="2.500"/></g>`;
   }
-  o += `<g transform="translate(${sx},${s.roof ? 2 : 34})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(24, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text></g>`;
+  o += `<g transform="translate(${sx},${s.roof ? 2 : 18})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(24, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text></g>`;
   for (const f of [...up, ...down]) {
     const n = E.slotCount(s, f), fw = baseW(f), upF = E.above(s, f), st = s.escalators[f], act = E.floorCombos(s, f);
     o += `<g transform="translate(0,${y[f]})"><rect width="${fw}" height="${DIM.floor}" fill="${f[0] === 'B' ? '#63858a' : '#3f8f93'}"/><rect x="4" y="4" width="${DIM.core - 8}" height="${DIM.floor - 8}" fill="${f[0] === 'B' ? '#b7c9c6' : '#d8efeb'}"/><path d="M4 98L52 34M4 74L34 34" stroke="#fff" stroke-width="5" opacity=".5"/>

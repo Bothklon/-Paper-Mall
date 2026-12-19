@@ -49,7 +49,8 @@ export const songthaewCar = () => ground(3, 132)
   + wheel(30, 9) + wheel(106, 9) + k('M0-12h9v6H2q-2 0-2-2zM124-13h10v5q0 2-2 2h-8z', TRIM, 1.4) + l('M-3-7H4', '#cfd6d4', 2.4)
   + k(R(4, -25, 4, 6), '#d9382e', 1.1) + k('M125-24q6 1 6 7h-6z', '#fff3b8', 1.3) + k('M102-35h6v7h-5z', '#2b3438', 1.2);
 
-// ขนาดบนถนนหน้าห้าง: รถเมล์สูงพอดีใต้ป้ายลานกิจกรรม (ขอบป้าย y 34, ล้อ y 63) ทุกคันวิ่งเร็วเท่ากันคนละจังหวะ จึงไม่ชนกัน
-const run = (i, s, w, car) => `<g transform="translate(-260,63) scale(${s})"><g class="fx-bus" style="--go:${+((w + 620) / s).toFixed(1)}px;--i:${i}">${car}</g></g>`;
-export const traffic = (w, hasSongthaew) => run(0, .44, w, busCar()) + run(1, .46, w, taxiCar()) + run(2, .46, w, hasSongthaew ? songthaewCar() : sedanCar());
-export const parkedSongthaew = x => `<g transform="translate(${x},45) scale(.4)">${songthaewCar()}</g>`;
+// สเกลจริงเทียบคนหน้าร้านชั้น F1 (สูง 55): เก๋งกับแท็กซี่ .95 เท่า สองแถว 1.15 เท่า รถเมล์ 1.45 เท่า
+// หนึ่งรอบมี 6 คิว คิวละ 22 วินาที ผ่านจอทีละคัน ที่เหลือถนนโล่งและซ่อนรถไว้ไม่ให้เครื่องวาด (จังหวะอยู่ที่ pm-pass ใน paper.css)
+const CARS = { bus: [1.27, busCar], taxi: [1.18, taxiCar], sedan: [1.18, sedanCar], song: [1.19, songthaewCar] };
+const queue = (bus, song) => (bus ? (song ? 'bus song bus taxi bus song' : 'bus sedan bus taxi bus sedan') : song ? 'bus song taxi bus song taxi' : 'bus sedan taxi bus sedan taxi').split(' ');
+export const traffic = (w, y, bus, song) => queue(bus, song).map((n, i) => { const [s, car] = CARS[n]; return `<g transform="translate(-400,${y}) scale(${s})"><g class="fx-bus" data-car="${n}" style="--go:${((w + 500) / s).toFixed(1)}px;--i:${i}">${car()}</g></g>`; }).join('');
