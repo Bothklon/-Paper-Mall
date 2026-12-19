@@ -3,6 +3,7 @@ import { createEngine, calendar, dateText, SEASONS, STAR_NAMES, GROUPS, MAIN_TUR
 import { world, bust, shopIcon, star, OWNERS, REGULARS, CAT, DIM, person } from './art.js';
 import { createAudio } from './audio.js';
 import { CREDIT, unofficialNotice } from './official.js';
+import { coffeeBtn, coffeeSheet, guideSheet, isInApp } from './support.js';
 
 const KEY = 'paper-mall.save.v1', META = 'paper-mall.meta.v1', ZOOM = 'paper-mall.zoom';
 const $ = q => document.querySelector(q);
@@ -19,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const audio = createAudio();
 audio.attach();
 
-const names = ['shops', 'combos', 'regulars', 'upgrades', 'events', 'brand'];
+const names = ['shops', 'combos', 'regulars', 'upgrades', 'events', 'brand', 'codes'];
 let E;
 try {
   const files = await Promise.all(names.map(async n => { const r = await fetch(new URL(`../data/${n}.json`, import.meta.url)); if (!r.ok) throw new Error(n); return r.json(); }));
@@ -31,7 +32,7 @@ try {
 
 let s = null, placing = null, busy = false, saveWarned = false, combosOn = [];
 const comboKeys = () => E.activeCombos(s).map(a => `${a.floor}:${a.combo.id}`);
-const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S) }; })();
+const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S), codes: E.codeList(m.codes), perks: ids(m.perks, { fanSign: 1 }) }; })(); // codes/perks = โค้ดถาวรของเครื่องนี้ อยู่ข้ามรอบ
 const T = E.data.brand, fillText = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
 
 function loadSave() {
@@ -61,7 +62,7 @@ function render(floats = null) {
   const badge = n => (n ? `<span class="badge">${n}</span>` : '');
   $('#dock').innerHTML = `<button data-act="tray">รับร้าน${badge(free ? s.tray.length : 0)}</button><button data-act="build">ต่อเติม<br>ลงทุน</button><button data-act="plaza">กิจกรรม<br>คำขอ${badge(s.requests.length)}</button><button class="go" data-act="end">เปิดห้าง →</button>`;
   $('#stage').className = c.season;
-  const w = world(E, s);
+  const w = world(E, s, meta.perks);
   view.W = w.W; view.H = w.H;
   const el = $('#world');
   el.style.setProperty('--now', `${(performance.now() / 1000).toFixed(2)}s`); // วาดใหม่แล้วแอนิเมชันเดินต่อจากจังหวะเดิม
@@ -242,12 +243,12 @@ function brandCard(d) {
     const { now } = E.unlockProgress(s, d.id), seen = meta.discoveredShops.includes(d.id);
     return `<div class="card brand locked"><div class="shade">${shopPic(d.id)}</div><div><b>${seen ? esc(d.name) : T.lockedName}</b><div class="tags"><i>${size}</i><i>${d.star} ดาว</i></div><span>${esc(d.unlock.hint)}</span><br><span class="muted">(${esc(fillText(now.combo ? 'ตอนนี้ {star}/4 ดาว · เคยติดคอมโบแล้ว' : d.unlock.now, now))})</span></div></div>`;
   }
-  const why = E.inviteBlock(s, d.id), cost = baht(E.inviteCost(s, d.id)), text = { wait: fillText(T.inviteWait, { turns: s.inviteCooldown }), poor: fillText(T.invitePoor, { cost }), tray: T.inviteInTray }[why] || fillText(T.invite, { cost });
+  const why = E.inviteBlock(s, d.id), cost = baht(E.inviteCost(s, d.id)), text = !why && s.inviteTickets ? T.inviteFree : { wait: fillText(T.inviteWait, { turns: s.inviteCooldown }), poor: fillText(T.invitePoor, { cost }), tray: T.inviteInTray }[why] || fillText(T.invite, { cost });
   return `<div class="card brand">${shopPic(d.id)}<div><b>${esc(d.name)}</b><span>ค่าเช่า ${baht(d.rent)}/เดือน · กำลังซื้อ ${d.spend}</span><div class="tags"><i>${size}</i><i>${d.star} ดาว</i>${s.newPlus && why !== 'star' ? `<i class="good">${T.inviteDiscount}</i>` : ''}</div></div><p class="hello">${esc(d.owner)}: “${esc(d.hello)}”</p>${why === 'star' ? '' : `<button class="btn" data-act="invite" data-id="${d.id}" ${why ? 'disabled' : ''}>${text}</button>`}</div>`;
 }
 function brandTab() {
   const all = E.data.shops.length, full = meta.discoveredShops.length === all, here = s.unlockedShops.length;
-  return `${full ? `<p class="good"><b>${T.complete}</b></p>` : ''}${here < meta.discoveredShops.length ? `<p class="muted">รอบนี้ปลดล็อกแล้ว ${here}/${all}</p>` : ''}${s.star < 2 ? `<p class="muted">${T.inviteStar}</p>` : ''}${[1, 2, 3, 4].map(n => `<h3>${n} ดาว</h3>${E.data.shops.filter(d => d.star === n).map(brandCard).join('')}`).join('')}`;
+  return `${full ? `<p class="good"><b>${T.complete}</b></p>` : ''}${here < meta.discoveredShops.length ? `<p class="muted">รอบนี้ปลดล็อกแล้ว ${here}/${all}</p>` : ''}${s.inviteTickets ? `<p class="good"><b>${fillText(T.inviteTicket, { n: s.inviteTickets })}</b></p>` : ''}${s.star < 2 ? `<p class="muted">${T.inviteStar}</p>` : ''}${[1, 2, 3, 4].map(n => `<h3>${n} ดาว</h3>${E.data.shops.filter(d => d.star === n).map(brandCard).join('')}`).join('')}`;
 }
 let albumTab = 'combos';
 function albumSheet(keep = false) {
@@ -264,17 +265,26 @@ function comboTab() {
 const SOUND = { sfx: 'เสียงเอฟเฟกต์ (SFX)', bgm: 'เพลงประกอบ (BGM)' };
 const soundText = k => `${SOUND[k]}: ${audio.prefs[k] ? 'เปิด' : 'ปิด'}`;
 const soundBtn = k => `<button class="btn wide" data-act="sound" data-kind="${k}" aria-pressed="${audio.prefs[k]}">${soundText(k)}</button>`;
+// ลิงก์เพจมาจาก data/codes.json ยังไม่ใส่ = โชว์ข้อความเฉยๆ ไม่มีลิงก์เสีย
+const pageLink = () => { const u = E.data.codes.pageUrl, t = 'ดูโค้ดล่าสุดได้ที่หน้าเพจ'; return /^https:\/\//.test(u) ? `<a class="pagelink" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<p class="muted">${t}</p>`; };
+function redeemCode() {
+  const box = $('#redeem'), msg = $('#redeem-msg'), r = E.redeem(s, box.value, meta);
+  msg.className = r.ok ? 'good' : 'bad'; msg.textContent = r.ok ? `รับสำเร็จ! ${r.text}` : r.why;
+  if (!r.ok) return audio.sfx('bad');
+  box.value = ''; done(r, '', 'star');
+}
 function settingsSheet() {
   sheet('ตั้งค่า', `<h3>วิธีเล่นสั้นๆ</h3><p>ต้นเดือนรับร้านและจองกิจกรรม ปลายเดือนเก็บค่าเช่าแล้วจ่ายบิล วางร้านให้ติดคอมโบ เลี่ยงกลิ่นกับเสียงกวน ปั้นให้ถึง 3 ดาวใน 3 ปี</p>
-  <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button></div>
+  <h3>กรอกโค้ดรับของ</h3><div class="redeem"><input id="redeem" maxlength="60" aria-label="โค้ดรับของ" placeholder="พิมพ์โค้ดที่นี่" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn main" data-act="redeem">ยืนยัน</button></div><p id="redeem-msg" role="status"></p>${pageLink()}
+  <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button><button class="btn wide" data-act="guide">ภาพสอนเปิดใน Safari / Chrome</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.6.1</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${CREDIT}`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.7</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
 }
 function titleSheet(old) {
-  sheet('กู้ชีพห้างเก่าใกล้ร้าง', `${logo()}<p>มีเวลา 3 ปี ปั้นให้ถึง 3 ดาว ก่อนธนาคารจะมาชวนคุย</p>${old ? `<button class="btn main" style="width:100%;margin-bottom:14px" data-act="continue">เล่นต่อ · ${dateText(old.turn)}</button>` : ''}<label for="mall">ชื่อห้าง</label><input id="mall" maxlength="24" value="ห้างเก่าหน้าปากซอย" autocomplete="off"><div class="acts"><button class="btn ${old ? '' : 'main'} wide" data-act="${old ? 'restartAsk' : 'start'}">${old ? 'เริ่มห้างใหม่' : 'รับช่วงกิจการ'}</button></div>${CREDIT}`, { center: true, lock: true });
+  sheet('กู้ชีพห้างเก่าใกล้ร้าง', `${logo()}<p>มีเวลา 3 ปี ปั้นให้ถึง 3 ดาว ก่อนธนาคารจะมาชวนคุย</p>${old ? `<button class="btn main" style="width:100%;margin-bottom:14px" data-act="continue">เล่นต่อ · ${dateText(old.turn)}</button>` : ''}<label for="mall">ชื่อห้าง</label><input id="mall" maxlength="24" value="ห้างเก่าหน้าปากซอย" autocomplete="off"><div class="acts"><button class="btn ${old ? '' : 'main'} wide" data-act="${old ? 'restartAsk' : 'start'}">${old ? 'เริ่มห้างใหม่' : 'รับช่วงกิจการ'}</button></div>${coffeeBtn()}${CREDIT}`, { center: true, lock: true });
 }
 
 // ---------- เปิดห้างและคิวป๊อปอัป ----------
@@ -308,7 +318,7 @@ function dramaSheet() {
 function endSheet() {
   const e = s.ended, best = e.score > meta.high;
   if (best) { meta.high = e.score; save(); }
-  sheet(e.win ? 'กู้ห้างสำเร็จ' : 'จบรอบนี้', `<div class="big">${[1, 2, 3, 4, 5].map(i => star(i <= s.star, 30)).join('')}<b>${esc(e.title)}</b>คะแนนรวม ${baht(e.score)}${best ? ' · สถิติใหม่' : ''}</div><p>${esc(e.reason)}</p><div class="acts">${e.canEndless ? '<button class="btn main wide" data-act="endless">เล่นต่อแบบ Endless</button>' : ''}<button class="btn wide" data-act="newPlus">${e.canEndless ? 'New Game+ พกทำเนียบไปด้วย' : 'เริ่มห้างใหม่'}</button></div>`, { center: true, lock: true });
+  sheet(e.win ? 'กู้ห้างสำเร็จ' : 'จบรอบนี้', `<div class="big">${[1, 2, 3, 4, 5].map(i => star(i <= s.star, 30)).join('')}<b>${esc(e.title)}</b>คะแนนรวม ${baht(e.score)}${best ? ' · สถิติใหม่' : ''}</div><p>${esc(e.reason)}</p><div class="acts">${e.canEndless ? '<button class="btn main wide" data-act="endless">เล่นต่อแบบ Endless</button>' : ''}<button class="btn wide" data-act="newPlus">${e.canEndless ? 'New Game+ พกทำเนียบไปด้วย' : 'เริ่มห้างใหม่'}</button></div>${coffeeBtn()}`, { center: true, lock: true });
 }
 // เล่นครบ 3 ปีแล้วเริ่มรอบใหม่ = New Game+ และติดตัวไปทุกรอบถัดไป
 const plus = () => s.newPlus || s.endless || !!s.ended?.canEndless;
@@ -324,7 +334,7 @@ function putAt(f, i) {
 }
 
 const ACT = {
-  close: closeSheet, tray: () => traySheet(), build: buildSheet, plaza: plazaSheet, goal: goalSheet, album: () => albumSheet(), albumTab: ({ tab }) => { albumTab = tab; albumSheet(); }, settings: settingsSheet, end: endTurn,
+  close: closeSheet, tray: () => traySheet(), build: buildSheet, plaza: plazaSheet, goal: goalSheet, album: () => albumSheet(), albumTab: ({ tab }) => { albumTab = tab; albumSheet(); }, settings: settingsSheet, coffee: coffeeSheet, guide: guideSheet, redeem: redeemCode, end: endTurn,
   sound: ({ kind }) => { audio.set(kind, !audio.prefs[kind]); const b = dlg.querySelector(`[data-kind="${kind}"]`); b.textContent = soundText(kind); b.setAttribute('aria-pressed', audio.prefs[kind]); audio.sfx('tap'); },
   zoomIn: () => zoomTo(view.r * 1.35), zoomOut: () => zoomTo(view.r / 1.35),
   cancelPlace: () => { placing = null; render(); },
@@ -383,7 +393,8 @@ async function tap(el) {
 }
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('g[data-act]')) { e.preventDefault(); run(e.target.closest('g[data-act]')); }
+  if (e.key === 'Enter' && e.target.id === 'redeem' && !e.isComposing) { e.preventDefault(); redeemCode(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('g[data-act]')) { e.preventDefault(); run(e.target.closest('g[data-act]')); }
   else if (!typing && !dlg.open && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey) zoomTo(view.r > 1.05 ? 1 : 1.8);
   else if (e.key === 'Escape' && placing) ACT.cancelPlace();
 });
@@ -394,4 +405,5 @@ const old = loadSave();
 s = old || E.newGame();
 render();
 titleSheet(old);
+if (isInApp(navigator.userAgent)) guideSheet();
 document.documentElement.dataset.ready = '1';

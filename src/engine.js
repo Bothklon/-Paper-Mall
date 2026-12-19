@@ -70,6 +70,7 @@ export function createEngine(data) {
       scene: null, dramaLog: {}, calm: {}, mods: [], eventLog: {}, plazaOff: 0, // ฉากของเรื่องวุ่น / เทิร์นที่เกิดล่าสุด / กันเรื่องเดิมถึงเทิร์นไหน / ผลชั่วคราว / กิจกรรมที่เพิ่งจัด / เทิร์นที่ลานปิด
       // ร้านที่ปลดล็อกรอบนี้ / รอดันเข้าคิวต้นเดือน / ในรายชื่อที่ติดป้ายแบรนด์ใหม่ / ครั้งที่เปิดนาทีทอง / จ้างนายหน้าเดือนนี้ / พักเทียบเชิญอีกกี่เทิร์น / ร้านที่เชิญมา (ช่องแรก)
       unlockedShops: starters(), newlyUnlockedQueue: [], newInTray: [], feverCount: 0, refreshCountThisMonth: 0, inviteCooldown: 0, invitedShopId: null, newPlus: newPlus === true,
+      redeemedCodes: [], inviteTickets: 0, // โค้ดแบบต่อรอบที่ใช้แล้ว (เก็บค่า hash) / ตั๋วเชิญฟรีที่เหลือ
     };
     fillTray(s);
     return s;
@@ -149,6 +150,8 @@ export function createEngine(data) {
     s.inviteCooldown = int(raw.inviteCooldown, 0, 0, TUNE.inviteRest);
     s.invitedShopId = known(S, raw.invitedShopId) && s.tray[0] === raw.invitedShopId ? raw.invitedShopId : null;
     s.newPlus = raw.newPlus === true;
+    s.redeemedCodes = codeList(raw.redeemedCodes);
+    s.inviteTickets = int(raw.inviteTickets, 0, 0, 99);
     s.requests = list(raw.requests).filter(q => q && known(R, q.who) && known(S, q.shop) && Number.isFinite(q.until)).map(q => ({ who: q.who, shop: q.shop, until: q.until }));
     const y = obj(raw.yearStats);
     s.yearStats = newYear();
@@ -163,6 +166,25 @@ export function createEngine(data) {
     return s;
   }
   const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
+  // ---------- โค้ดรับของ ----------
+  // ตัวโค้ดเก็บเป็น FNV-1a 32 บิต (ฐาน 36) ใน data/codes.json กันคนเปิดไฟล์อ่านง่ายๆ ไม่ใช่การเข้ารหัสจริง
+  const codeHash = text => hash(String(text).trim().toUpperCase());
+  const codeList = v => (Array.isArray(v) ? [...new Set(v.filter(h => typeof h === 'string' && /^[0-9a-z]{1,7}$/.test(h)))] : []);
+  // device = ของถาวรประจำเครื่อง { codes, perks } หน้าจอเป็นคนเก็บลงเครื่อง
+  function redeem(s, text, device) {
+    if (!String(text).trim()) return no('พิมพ์โค้ดก่อนนะ');
+    const h = codeHash(text), c = (data.codes?.list || []).find(x => x.hash === h);
+    if (!c) return no('โค้ดไม่ถูกต้อง ลองเช็กตัวสะกดอีกครั้ง');
+    const forever = c.scope === 'permanent', used = forever ? device.codes : s.redeemedCodes, r = c.reward;
+    if (used.includes(h)) return no(forever ? 'เครื่องนี้ใช้โค้ดนี้ไปแล้ว' : 'รอบนี้ใช้โค้ดนี้ไปแล้ว');
+    if (!forever) { const g = guard(s); if (g) return no(g); }
+    used.push(h);
+    if (r.perk && !device.perks.includes(r.perk)) device.perks.push(r.perk);
+    if (r.cash) s.cash += r.cash;
+    if (r.inviteTicket) s.inviteTickets += r.inviteTicket;
+    if (r.fever) s.fever = clamp(s.fever + r.fever, 0, 100);
+    return won(s, { text: c.text });
+  }
   function exportSave(s) {
     let bin = '';
     for (const b of new TextEncoder().encode(JSON.stringify(s))) bin += String.fromCharCode(b);
@@ -510,14 +532,15 @@ export function createEngine(data) {
   }
   const inviteCost = (s, id) => Math.round(S[id].rent * TUNE.inviteMul[S[id].size] * (s.newPlus ? TUNE.invitePlus : 1) / 10) * 10;
   // เหตุที่เชิญร้านนี้ไม่ได้ตอนนี้ ว่าง = เชิญได้
-  const inviteBlock = (s, id) => (!s.unlockedShops.includes(id) ? 'locked' : s.star < TUNE.inviteStar ? 'star' : s.tray.includes(id) ? 'tray' : s.inviteCooldown > 0 ? 'wait' : s.cash < inviteCost(s, id) ? 'poor' : '');
+  const inviteBlock = (s, id) => (!s.unlockedShops.includes(id) ? 'locked' : s.star < TUNE.inviteStar ? 'star' : s.tray.includes(id) ? 'tray' : s.inviteTickets > 0 ? '' : s.inviteCooldown > 0 ? 'wait' : s.cash < inviteCost(s, id) ? 'poor' : '');
   function invite(s, id) {
     const g = guard(s); if (g) return no(g);
     if (!S[id]) return no('ไม่พบร้านนี้');
-    const why = inviteBlock(s, id), c = inviteCost(s, id);
+    const why = inviteBlock(s, id), free = s.inviteTickets > 0, c = free ? 0 : inviteCost(s, id);
     if (why) return why === 'poor' ? poor(s, c) : no({ locked: 'ร้านนี้ยังไม่ปลดล็อก', star: `เชิญได้ตอน ${TUNE.inviteStar} ดาว`, tray: 'อยู่ในรายชื่อแล้ว', wait: `เชิญได้อีกใน ${s.inviteCooldown} เทิร์น` }[why]);
-    pay(s, c, 'other');
-    s.inviteCooldown = TUNE.inviteRest; s.invitedShopId = id;
+    if (free) s.inviteTickets--; // ตั๋วฟรี: ไม่เสียเงิน ข้ามเวลาพัก และไม่เริ่มนับพักใหม่
+    else { pay(s, c, 'other'); s.inviteCooldown = TUNE.inviteRest; }
+    s.invitedShopId = id;
     s.newlyUnlockedQueue = s.newlyUnlockedQueue.filter(i => i !== id);
     s.tray.unshift(id);
     if (s.tray.length > 3) { // เต็ม 3 ช่อง: ร้านท้ายสุดที่ไม่ใช่แบรนด์ใหม่ถอยให้ก่อน ถ้าใหม่หมดให้กลับไปต่อคิวเดือนหน้า
@@ -755,7 +778,7 @@ export function createEngine(data) {
   }
 
   return {
-    S, C, R, U, EV, D, data, newGame, normalize, exportSave, importSave, builtFloors, slotCount, above, below, shopAt, byUid, fits, hasFix, has, rank,
+    S, C, R, U, EV, D, data, newGame, normalize, codeHash, codeList, redeem, exportSave, importSave, builtFloors, slotCount, above, below, shopAt, byUid, fits, hasFix, has, rank,
     floorCombos, activeCombos, comboHints, troubles, traffic, rentOf, gpOf, billOf, upkeepOf, eventFx, inSeason, feverGain, unlockProgress, checkShopUnlocks, scoutCost, scout, inviteCost, inviteBlock, invite, mood, crowd, place, preview, moveCost, move, levelCost, levelUp, evict, installFix,
     catalog, buy, eventCost, eventBlock, bookEvent, useFever, shopMods, dramaPool, dramaView, chooseDrama, starGoal, goEndless, endTurn, guard, profit,
   };

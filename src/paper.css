@@ -89,6 +89,14 @@ p { margin: 4px 0 10px; } h3 { margin: 16px 0 6px; font-size: 16px; line-height:
 .choices { display: grid; gap: 10px; } .choices .btn { text-align: left; padding: 8px 14px; } .choices small { display: block; font-size: 14px; font-weight: 500; color: #66563f; }
 .big { text-align: center; } .big b { display: block; font-size: 26px; line-height: 1.6; color: var(--coral-d); }
 input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); background: #fff; border-radius: 4px; padding: 8px 10px; font-size: 16px; } textarea { height: 92px; resize: none; font-size: 14px; word-break: break-all; }
+.redeem { display: flex; gap: 8px; } .redeem input { flex: 1; min-width: 0; text-transform: uppercase; } .redeem input::placeholder { text-transform: none; } .redeem .btn { flex: none; } #redeem-msg { margin: 8px 0 0; font-weight: 700; } #redeem-msg:empty { display: none; }
+.pagelink { display: inline-flex; align-items: center; min-height: 44px; color: #1f4f9e; font-weight: 700; }
+/* เลี้ยงกาแฟผู้พัฒนา และภาพสอนเปิดในเบราว์เซอร์ */
+.coffee { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 14px; padding: 6px 14px; background: none; color: #6b4426; font-size: 14px; font-weight: 700; border: 2px dashed #b99f77; border-radius: 4px; } .coffee:active { transform: translateY(2px); background: #e6dcbc; }
+.coffee svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#extra .foot { flex: none; padding: 10px 16px 14px; } #extra .foot .btn { width: 100%; } #extra .body { min-height: 0; }
+.qr { display: block; width: min(220px, 68vw); height: auto; margin: 4px auto 12px; padding: 8px; background: #fff; image-rendering: pixelated; border-radius: 4px; }
+.guide { display: block; width: 100%; height: auto; border-radius: 4px; } .steps { margin: 0 0 10px; padding-left: 24px; font-weight: 700; }
 .logo { display: block; width: 100%; max-height: 190px; } label { font-weight: 700; }
 @media (max-height: 600px) { #dock button { min-height: 46px; } #dock { padding-top: 6px; } }
 /* ---------- การเคลื่อนไหว: ใช้แค่ transform กับ opacity และทำงานเฉพาะเครื่องที่ไม่ได้ตั้งลดการเคลื่อนไหว ----------

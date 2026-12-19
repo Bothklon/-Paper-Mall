@@ -282,7 +282,16 @@ function escArt(st) {
   const ok = st === 'ok', steps = Array.from({ length: 7 }, (_, i) => `<path d="M${14 + i * 5} ${99 - i * 7}h9v-5"/>`).join('');
   return `<path d="M7 98h13L43 63h9" fill="none" stroke="${ok ? '#37545a' : '#8f8378'}" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#ramp)"><g class="fx-steps" fill="none" stroke="${ok ? '#b9d4d2' : '#c9beb0'}" stroke-width="2">${steps}</g></g><path d="M8 85h9L40 50h12" fill="none" stroke="${ok ? '#e4573d' : '#b5a999'}" stroke-width="3.500" stroke-linejoin="round"/>${st === 'broken' ? '<g transform="rotate(-9 30 80)"><path d="M6 66h48v27H6z" fill="#ffc845" stroke="#231A14" stroke-width="1.500"/><text x="30" y="87" text-anchor="middle" font-size="20" font-weight="800">พัง</text></g>' : ''}`;
 }
-export function world(E, s) {
+// PLACEHOLDER รอฝ่ายวาดภาพ: ป้ายไฟฉบับแฟนเพจ (โค้ดถาวร) หลอดไฟรอบป้ายห้างกับป้ายห้อยด้านล่าง
+function fanSign(w) {
+  const n = Math.round(w / 22), dots = [];
+  for (let i = 0; i <= n; i++) dots.push([i * w / n, 0], [i * w / n, 42]);
+  dots.push([0, 21], [w, 21]);
+  const bulbs = k => dots.filter((_, i) => (i >> 1) % 2 === k).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.500"/>`).join('');
+  return `<g class="fansign" pointer-events="none"><g stroke="#8a4b00" stroke-width="1.200"><g class="neon" fill="#ffe27a">${bulbs(0)}</g><g fill="#fffbe6">${bulbs(1)}</g></g><g transform="translate(${w / 2 - 48},37)"><rect x="2" y="3" width="96" height="25" rx="5" fill="#173f42" opacity=".35"/><rect width="96" height="25" rx="5" fill="#1f4f9e" stroke="#ffc845" stroke-width="2.500"/><text x="48" y="19.500" text-anchor="middle" font-size="20.500" font-weight="800" fill="#fff">แฟนเพจ</text></g></g>`;
+}
+
+export function world(E, s, perks = []) {
   const fl = E.builtFloors(s), t = E.traffic(s), slots = Math.max(...fl.map(f => E.slotCount(s, f)));
   const W = DIM.core + DIM.slot * slots + DIM.right, up = fl.filter(f => f[0] === 'F').reverse(), down = fl.filter(f => f[0] === 'B').reverse();
   const baseW = f => DIM.core + DIM.slot * E.slotCount(s, f) + 12, top = baseW(up[0]), streetY = DIM.roof + up.length * DIM.floor;
@@ -303,7 +312,7 @@ export function world(E, s) {
     if (E.has(s, 'beer')) o += `<g transform="translate(${top - 64},${DIM.roof - 48})"><path d="M0 12L28 0l28 12z" fill="#e8a33c"/><path d="M26 10h4v30h-4z" fill="#8a5a3c"/><path d="M10 24h36v4H10z" fill="#8a5a3c"/></g>`;
     if (E.has(s, 'heli')) o += `<g transform="translate(${top / 2 + 26},${DIM.roof - 66})"><path d="M0 10q0-12 22-12 12 0 16 10l26-4v6l-26 8H12Q0 18 0 10z" fill="#c2463c"/><path d="M4 8q2-7 12-7v8z" fill="#d9eef0"/><path d="M-12-8h66" stroke="#50585c" stroke-width="3"/><path d="M8 22h28" stroke="#50585c" stroke-width="2.500"/></g>`;
   }
-  o += `<g transform="translate(${sx},${s.roof ? 2 : 18})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(24, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text></g>`;
+  o += `<g transform="translate(${sx},${s.roof ? 2 : 18})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(24, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text>${perks.includes('fanSign') ? fanSign(signW) : ''}</g>`;
   for (const f of [...up, ...down]) {
     const n = E.slotCount(s, f), fw = baseW(f), upF = E.above(s, f), st = s.escalators[f], act = E.floorCombos(s, f);
     o += `<g transform="translate(0,${y[f]})"><rect width="${fw}" height="${DIM.floor}" fill="${f[0] === 'B' ? '#63858a' : '#3f8f93'}"/><rect x="4" y="4" width="${DIM.core - 8}" height="${DIM.floor - 8}" fill="${f[0] === 'B' ? '#b7c9c6' : '#d8efeb'}"/><path d="M4 98L52 34M4 74L34 34" stroke="#fff" stroke-width="5" opacity=".5"/>

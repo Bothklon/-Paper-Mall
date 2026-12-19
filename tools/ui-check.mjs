@@ -12,6 +12,8 @@ const exe = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Ap
 if (!exe) { console.error('ไม่พบเบราว์เซอร์ ตั้ง BROWSER_PATH ก่อน'); process.exit(2); }
 const web = await serve(), prof = mkdtempSync(join(tmpdir(), 'mall-')), sleep = ms => new Promise(r => setTimeout(r, ms)), errors = [], fails = [];
 const proc = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--host-resolver-rules=MAP copy-mall.test 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const code = (text, scope, reward, t) => ({ hash: E.codeHash(text), scope, reward, text: t }); // โค้ดทดสอบ แทน data/codes.json ในเบราว์เซอร์
+const CODES = { pageUrl: 'https://example.com/page', list: [code('TEST-CASH', 'perRun', { cash: 5000 }, 'เงินสนับสนุนห้าง +5,000 บาท'), code('TEST-TICKET', 'perRun', { inviteTicket: 1 }, 'ตั๋วส่งเทียบเชิญฟรี 1 ใบ'), code('TEST-SIGN', 'permanent', { perk: 'fanSign' }, 'ป้ายไฟหน้าห้างฉบับแฟนเพจ')] };
 const check = (ok, what) => { if (!ok) fails.push(what); };
 let ws, snap;
 try {
@@ -41,13 +43,13 @@ try {
   const audit = async n => {
     const bad = await ev(`(()=>{const o=[],seen=e=>{const r=e.getBoundingClientRect();return r.width&&r.height};
       if(document.documentElement.scrollWidth>innerWidth)o.push('ล้นแนวนอน');
-      const root=document.querySelector('dialog[open]')||document;
+      const root=[...document.querySelectorAll('dialog[open]')].at(-1)||document;
       for(const b of root.querySelectorAll('button'))if(seen(b)){const r=b.getBoundingClientRect();if(r.height<43.5||r.width<43.5)o.push('ปุ่มเล็ก '+b.textContent+Math.round(r.width)+'x'+Math.round(r.height));if(r.left<-1||r.right>innerWidth+1)o.push('ปุ่มหลุดจอ '+b.textContent);if(b.scrollWidth>b.clientWidth+1)o.push('ข้อความล้นปุ่ม '+b.textContent)}
       const w=document.createTreeWalker(root===document?document.body:root,4);while(w.nextNode()){const e=w.currentNode.parentElement;if(!w.currentNode.data.trim()||e.closest('svg,script,noscript,#toast,dialog:not([open])'))continue;if(parseFloat(getComputedStyle(e).fontSize)<14)o.push('ตัวหนังสือเล็ก '+w.currentNode.data)}
       const m=document.querySelector('#world').getCTM();if(Math.abs(m.a-m.d)>1e-4)o.push('สเกลไม่เท่ากัน');return o})()`);
     bad.forEach(b => check(false, `${n}: ${b}`));
   };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'crypto.getRandomValues=a=>a.fill(5)' }); // สุ่มคงที่ ผลตรวจจะได้ซ้ำเดิม
+  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `crypto.getRandomValues=a=>a.fill(5);{const f=window.fetch;window.fetch=(u,...a)=>String(u).endsWith('/codes.json')?Promise.resolve(Response.json(${JSON.stringify(CODES)})):f(u,...a)}` }); // สุ่มคงที่ ผลตรวจจะได้ซ้ำเดิม
   await motion('reduce');
   await size(390, 844); await send('Page.navigate', { url: web.url }); await until('document.documentElement.dataset.ready==="1"');
 
@@ -124,7 +126,7 @@ try {
   // สิ้นปีและฉากจบ
   const last = structuredClone(big); last.turn = 72; last.endless = false; await open(last); await click('[data-act=continue]'); await click('[data-act=end]');
   for (let i = 0; i < 5 && !await ev('!!document.querySelector("[data-act=newPlus]")'); i++) { await until('document.querySelector("dialog[open] .acts button")'); if (await ev('!!document.querySelector(".me")')) { await shot('12-year'); await audit('สิ้นปี'); } if (await ev('!!document.querySelector("dialog .acts [data-act=close]")')) await click('dialog .acts [data-act=close]'); await sleep(60); }
-  await shot('13-ending'); await audit('ฉากจบ'); await click('[data-act=endless]'); check(JSON.parse(await ev('localStorage.getItem("paper-mall.save.v1")')).endless, 'Endless ไม่เริ่ม');
+  await shot('13-ending'); await audit('ฉากจบ'); check(await ev('!!document.querySelector("dialog [data-act=coffee]")'), 'ฉากจบไม่มีปุ่มกาแฟ'); await click('[data-act=endless]'); check(JSON.parse(await ev('localStorage.getItem("paper-mall.save.v1")')).endless, 'Endless ไม่เริ่ม');
   check(await ev('document.querySelector("#hud .date").textContent.includes("73/72")') === false, 'แถบบนขึ้น 73/72');
   // รหัสเซฟแปลกปลอม: ข้อความตอนจบต้องเป็นตัวหนังสือล้วน สคริปต์ห้ามทำงาน
   const xss = '<img src=x onerror="window.__pwned=1">', evil = { ...structuredClone(mid), turn: 73, name: xss, ended: { win: true, title: xss, reason: xss, score: 1, canEndless: true } };
@@ -173,14 +175,42 @@ try {
   await open({ ...fresh1() }); await setMeta({ high: 1, combos: [xss], discoveredShops: [xss, '__proto__', 'cinema', 'cinema', null] }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]');
   check((await body('[data-tab=shops]')).includes('11/27'), `ทำเนียบถาวรนับผิด ${await body('[data-tab=shops]')}`); check(await ev('!window.__pwned&&!document.querySelector("dialog img")&&!document.querySelector("[data-act=invite]")'), 'ทำเนียบถาวรหลุดหรือ 1 ดาวเชิญได้'); await audit('ทำเนียบ 1 ดาว'); await shot('33-star1');
   await setMeta({ discoveredShops: E.data.shops.map(d => d.id) }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]'); check((await body('dialog')).includes('ครบ 27 ร้าน'), 'เก็บครบแล้วไม่บอก'); await audit('ทำเนียบครบ'); await inside('ครบ'); await shot('34-complete');
+  // โค้ดรับของ: ถูก ผิด ซ้ำ กด Enter ตั๋วเชิญฟรี และป้ายถาวรที่อยู่ข้ามรอบ
+  for (const [w, h] of [[360, 640], [390, 844]]) {
+    const n = `${w}x${h}`, msg = () => ev('document.querySelector("#redeem-msg").textContent'), put = async t => { await ev(`document.querySelector("#redeem").value=${JSON.stringify(t)}`); await click('[data-act=redeem]'); return msg(); };
+    const fits = what => ev('(()=>{const b=document.querySelector("dialog .body").getBoundingClientRect();return [...document.querySelectorAll("#redeem,[data-act=redeem],#redeem-msg,.pagelink")].every(e=>{const r=e.getBoundingClientRect();return r.left>=b.left&&r.right<=b.right&&e.scrollWidth<=e.clientWidth+1})})()').then(ok => check(ok, `ช่องโค้ดล้น ${what} ${n}`));
+    await size(w, h); await open({ ...structuredClone(brand), inviteCooldown: 3, cash: 100 }); await ev(`localStorage.removeItem(${JSON.stringify(metaKey)})`); await open(); await click('[data-act=continue]'); await click('[data-act=settings]'); await audit(`โค้ด ${n}`); await fits('ว่าง'); await shot(`38-redeem-${n}`);
+    check(await ev('(()=>{const a=document.querySelector(".pagelink");return a.target==="_blank"&&a.rel.includes("noopener")&&a.href==="https://example.com/page"&&a.getBoundingClientRect().height>=44})()'), `ลิงก์เพจ ${n}`);
+    check((await put('NOPE')).includes('ไม่ถูกต้อง'), `โค้ดผิดไม่บอก ${n}`); await fits('ผิด'); await shot(`39-wrong-${n}`);
+    check((await put('  test-cash ')).includes('+5,000') && (await saved()).cash === 5100, `โค้ดเงิน ${n}`); await fits('สำเร็จ'); await audit(`รับโค้ด ${n}`); await shot(`40-ok-${n}`);
+    check((await put('TEST-CASH')).includes('ใช้โค้ดนี้ไปแล้ว') && (await saved()).cash === 5100, `โค้ดซ้ำ ${n}`); await fits('ซ้ำ'); await put('test-ticket');
+    await ev('document.querySelector("#redeem").value="test-sign";document.querySelector("#redeem").focus()'); for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    check((await msg()).includes('ป้ายไฟ') && await ev('!!document.querySelector("#world .fansign")'), `กด Enter หรือป้ายไม่ขึ้น ${n}`); await click('[data-act=close]'); await shot(`41-sign-${n}`);
+    await click('[data-act=album]'); await click('[data-tab=shops]'); check((await body('[data-act=invite]:enabled')).includes('ตั๋วฟรี'), `ปุ่มตั๋วฟรี ${n}`); await audit(`ตั๋วฟรี ${n}`); await click('[data-act=invite]:enabled'); { const x = await saved(); check(x.cash === 5100 && x.inviteTickets === 0 && x.inviteCooldown === 3 && !!x.invitedShopId, `ใช้ตั๋วผิด ${n}`); } await click('[data-act=close]');
+    await click('[data-act=settings]'); await sleep(250); await click('[data-act=restartAsk]'); await click('[data-act=restart]'); check((await saved()).redeemedCodes.length === 0 && await ev('!!document.querySelector("#world .fansign")'), `รอบใหม่รีเซ็ตผิด ${n}`); await shot(`42-newrun-${n}`);
+    await click('[data-act=settings]'); check((await put('TEST-SIGN')).includes('เครื่องนี้ใช้'), `โค้ดถาวรซ้ำได้ ${n}`); check((await put('TEST-CASH')).includes('รับสำเร็จ'), `รอบใหม่ใช้โค้ดต่อรอบไม่ได้ ${n}`); await open(); check(await ev('!!document.querySelector("#world .fansign")'), `รีเฟรชแล้วป้ายหาย ${n}`);
+  }
   // เครดิตผู้สร้าง และแถบเตือนเมื่อเกมอยู่ผิดเว็บ (โดเมนจำลองชี้กลับเครื่องนี้)
   const creditOk = n => ev('(()=>{const c=document.querySelector("dialog .credit"),b=document.querySelector("dialog .body"),r=c.getBoundingClientRect(),q=b.getBoundingClientRect();c.scrollIntoView({block:"end"});return c.textContent.includes("© Bothklon")&&c.scrollWidth<=c.clientWidth&&r.left>=q.left&&r.right<=q.right})()').then(ok => check(ok, `เครดิตล้น ${n}`));
   const gap = n => ev('(()=>{const b=document.querySelector("#notice").getBoundingClientRect(),d=document.querySelector("dialog"),t=(d.open?d:document.querySelector("#app")).getBoundingClientRect(),a=document.querySelector("#notice a"),r=a.getBoundingClientRect();return b.top===0&&b.width===innerWidth&&t.top>=b.bottom-1&&t.bottom<=innerHeight+1&&a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&r.height>=44&&a.href==="https://bothklon.github.io/-Paper-Mall/"&&!document.querySelector("#notice button")})()').then(ok => check(ok, `แถบเตือนบังหรือกดไม่ได้ ${n}`));
   for (const [w, h] of [[360, 640], [390, 844]]) for (const bad of [false, true]) {
     const n = `${w}x${h}${bad ? ' เว็บอื่น' : ''}`, f = `${w}x${h}${bad ? '-copy' : ''}`; await size(w, h); for (let i = 0; i < 2; i++) { await ev('window.__old=1'); await send('Page.navigate', { url: bad ? web.url.replace('127.0.0.1', 'copy-mall.test') : web.url }); await until('!window.__old&&document.documentElement.dataset.ready==="1"'); if (!i) await ev('localStorage.clear()'); } // รอบแรกล้างเซฟของโดเมนนั้น
-    check(await ev('!!document.querySelector("#notice")') === bad, `แถบเตือนขึ้นผิดเว็บ ${n}`); await shot(`35-title-${f}`); await audit(`หน้าแรก ${n}`); await creditOk(n); if (bad) await gap(`หน้าแรก ${n}`);
+    check(await ev('!!document.querySelector("#notice")') === bad, `แถบเตือนขึ้นผิดเว็บ ${n}`); await shot(`35-title-${f}`); await audit(`หน้าแรก ${n}`); await creditOk(n); if (bad) { await sleep(250); await gap(`หน้าแรก ${n}`); }
     await click('[data-act=start]'); if (bad) { await gap(`ในเกม ${n}`); await shot(`36-play-${f}`); }
     await click('[data-act=settings]'); await audit(`ตั้งค่า ${n}`); await creditOk(`ตั้งค่า ${n}`); if (bad) { await sleep(250); await gap(`ตั้งค่า ${n}`); } await shot(`37-settings-${f}`); await click('[data-act=close]'); if (bad) await gap(`ปิดแผ่น ${n}`);
+  }
+  // เลี้ยงกาแฟผู้พัฒนา และภาพสอนเปิดใน Safari/Chrome: ปิดแล้วแผ่นเดิมต้องอยู่ครบ
+  const plainUA = await ev('navigator.userAgent'), gone = '!document.querySelector("#extra")', loaded = q => until(`(()=>{const i=document.querySelector("#extra ${q}");return i&&i.complete&&i.naturalWidth>0})()`);
+  const extraOk = n => ev('(()=>{const d=document.querySelector("#extra"),r=d.getBoundingClientRect(),f=d.querySelector(".foot .btn").getBoundingClientRect(),b=d.querySelector(".body");return r.top>=0&&r.bottom<=innerHeight+1&&f.bottom<=r.bottom&&b.scrollWidth<=b.clientWidth})()').then(ok => check(ok, `แผ่นซ้อนล้น ${n}`));
+  for (const [w, h] of [[360, 640], [390, 844]]) {
+    const n = `${w}x${h}`; await size(w, h); await open(null); await open(null); check(await ev(gone), `เบราว์เซอร์ปกติเด้งภาพสอน ${n}`);
+    await ev('document.querySelector("#mall").value="ห้างทดสอบ"'); await click('[data-act=coffee]'); await loaded('.qr'); await audit(`กาแฟ ${n}`); await extraOk(`กาแฟ ${n}`); await shot(`43-coffee-${n}`);
+    check(await ev('(()=>{const r=document.querySelector(".qr").getBoundingClientRect(),b=document.querySelector("#extra .body").getBoundingClientRect();return Math.abs(r.width-r.height)<1&&r.width>=200&&r.top>=b.top&&r.bottom<=b.bottom})()'), `QR เห็นไม่เต็ม ${n}`);
+    await click('#extra .foot [data-x]'); await until(gone); check(await ev('document.querySelector("#sheet").open&&document.querySelector("#mall").value==="ห้างทดสอบ"'), `ปิดกาแฟแล้วหน้าแรกหาย ${n}`);
+    await click('[data-act=start]'); await click('[data-act=settings]'); await sleep(250); await click('[data-act=guide]'); await loaded('.guide'); await audit(`ภาพสอน ${n}`); await extraOk(`ภาพสอน ${n}`); await click('#extra .close'); await until(gone);
+    await click('[data-act=coffee]'); await loaded('.qr'); await click('#extra .close'); await until(gone); check(await ev('document.querySelector("#sheet").open'), `ปิดกาแฟแล้วตั้งค่าหาย ${n}`);
+    await send('Emulation.setUserAgentOverride', { userAgent: `${plainUA} [FBAN/FBIOS;FBAV/480.0]` }); await open(); await loaded('.guide'); await audit(`เปิดในแอป ${n}`); await extraOk(`เปิดในแอป ${n}`); await shot(`44-guide-${n}`);
+    await click('#extra .foot [data-x]'); await until(gone); await click('[data-act=continue]'); check(await ev('!document.querySelector("dialog[open]")'), `ปิดภาพสอนแล้วเล่นต่อไม่ได้ ${n}`); await send('Emulation.setUserAgentOverride', { userAgent: plainUA });
   }
   await ev('window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.documentElement.dataset.ready==="1"');
   // เซฟพังต้องยังเปิดเกมได้
