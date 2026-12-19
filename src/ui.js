@@ -2,6 +2,7 @@
 import { createEngine, calendar, dateText, SEASONS, STAR_NAMES, GROUPS, MAIN_TURNS } from './engine.js';
 import { world, bust, shopIcon, star, OWNERS, REGULARS, CAT, DIM, person } from './art.js';
 import { createAudio } from './audio.js';
+import { createClock } from './clock.js';
 import { CREDIT, unofficialNotice } from './official.js';
 import { coffeeBtn, coffeeSheet, guideSheet, isInApp } from './support.js';
 
@@ -30,6 +31,7 @@ try {
   throw e;
 }
 
+const clock = createClock(store);
 let s = null, placing = null, busy = false, saveWarned = false, combosOn = [];
 const comboKeys = () => E.activeCombos(s).map(a => `${a.floor}:${a.combo.id}`);
 const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S), codes: E.codeList(m.codes), perks: ids(m.perks, { fanSign: 1 }) }; })(); // codes/perks = โค้ดถาวรของเครื่องนี้ อยู่ข้ามรอบ
@@ -60,7 +62,7 @@ function render(floats = null) {
   <div class="stats"><div>฿ <b class="${s.cash < 0 ? 'neg' : ''}">${baht(s.cash)}</b></div><div>คน <b>${t.total}</b></div><div>เรต <b>${Math.floor(s.rating)}</b></div></div>`;
   const free = E.builtFloors(s).reduce((n, f) => n + E.slotCount(s, f), 0) - s.shops.reduce((n, x) => n + E.S[x.id].size, 0);
   const badge = n => (n ? `<span class="badge">${n}</span>` : '');
-  $('#dock').innerHTML = `<button data-act="tray">รับร้าน${badge(free ? s.tray.length : 0)}</button><button data-act="build">ต่อเติม<br>ลงทุน</button><button data-act="plaza">กิจกรรม<br>คำขอ${badge(s.requests.length)}</button><button class="go" data-act="end">เปิดห้าง →</button>`;
+  $('#dock').innerHTML = `<button data-act="tray">รับร้าน${badge(free ? s.tray.length : 0)}</button><button data-act="build">ต่อเติม<br>ลงทุน</button><button data-act="plaza">กิจกรรม<br>คำขอ${badge(s.requests.length)}</button>${clockBtn()}`;
   $('#stage').className = c.season;
   const w = world(E, s, meta.perks);
   view.W = w.W; view.H = w.H;
@@ -70,9 +72,21 @@ function render(floats = null) {
   if (placing) markSlots();
   const hint = $('#hint');
   hint.hidden = !(placing || (s.turn === 1 && s.shops.length === 1));
-  hint.innerHTML = placing ? `<span>${placing.uid ? 'ย้าย' : 'วาง'}${E.S[placing.id].name} แตะล็อกกรอบเขียว</span><button data-act="cancelPlace">ยกเลิก</button>` : '<span>มี 3 ร้านรอเช่า แตะ “รับร้าน” ด้านล่าง</span>';
+  hint.innerHTML = placing ? `<span>${placing.uid ? 'ย้าย' : 'วาง'}${E.S[placing.id].name} แตะล็อกกรอบเขียว</span><button data-act="cancelPlace">ยกเลิก</button>` : '<span>แตะ “รับร้าน” ด้านล่าง วางเสร็จแล้วเวลาเดินเอง</span>';
   layout();
   if (floats) floatSales(floats, w.y);
+}
+// ---------- ปุ่มเดินเวลา: กดวน พัก / 1x / 2x เกจเต็มแล้วจบเทิร์นเอง ----------
+const CLOCK = [['พัก', 'M5 3h5v18H5zM14 3h5v18h-5z', 'เวลาหยุดอยู่ แตะเพื่อเดินเวลา'], ['1x', 'M6 3l15 9-15 9z', 'เวลาเดินปกติ แตะเพื่อเปลี่ยน'], ['2x', 'M2 4l10 8-10 8zM12 4l10 8-10 8z', 'เวลาเดินเร็ว แตะเพื่อเปลี่ยน']];
+const clockFace = () => { const [t, d] = CLOCK[clock.speed]; return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${d}" fill="currentColor"/></svg><span>${t}</span>`; };
+const gaugeAt = () => `scaleX(${clock.progress.toFixed(4)})`;
+const clockBtn = () => `<button class="go clock${clock.autoPaused ? ' held' : ''}" data-act="speed" data-speed="${clock.speed}" aria-label="${CLOCK[clock.speed][2]}"><span class="face">${clockFace()}</span><i class="gauge"><i style="transform:${gaugeAt()}"></i></i></button>`;
+function paintClock() {
+  const b = $('#dock .clock');
+  if (!b) return;
+  if (b.dataset.speed !== String(clock.speed)) { b.dataset.speed = clock.speed; b.setAttribute('aria-label', CLOCK[clock.speed][2]); b.querySelector('.face').innerHTML = clockFace(); }
+  b.classList.toggle('held', clock.autoPaused);
+  b.querySelector('.gauge i').style.transform = gaugeAt();
 }
 // ยอดขายลอยจาก 5 ร้านที่ขายดีสุด ขนาดและระยะลอยเท่าเดิมทุกระดับซูม
 const BAG = '<path d="M1 6h16l1.500 13h-19z" fill="#df7a4c" stroke="#fff" stroke-width="1.500"/><path d="M5 9V5q0-4 4-4t4 4v4" fill="none" stroke="#8a3a20" stroke-width="2"/>';
@@ -274,11 +288,11 @@ function redeemCode() {
   box.value = ''; done(r, '', 'star');
 }
 function settingsSheet() {
-  sheet('ตั้งค่า', `<h3>วิธีเล่นสั้นๆ</h3><p>ต้นเดือนรับร้านและจองกิจกรรม ปลายเดือนเก็บค่าเช่าแล้วจ่ายบิล วางร้านให้ติดคอมโบ เลี่ยงกลิ่นกับเสียงกวน ปั้นให้ถึง 3 ดาวใน 3 ปี</p>
+  sheet('ตั้งค่า', `<h3>วิธีเล่นสั้นๆ</h3><p>ต้นเดือนรับร้านและจองกิจกรรม ปลายเดือนเก็บค่าเช่าแล้วจ่ายบิล วางร้านให้ติดคอมโบ เลี่ยงกลิ่นกับเสียงกวน ปั้นให้ถึง 3 ดาวใน 3 ปี</p><p>ปุ่มมุมขวาล่างคุมเวลา กดวนได้ พัก · 1x · 2x เกจเต็มคือผ่านครึ่งเดือน เปิดหน้าต่างหรือวางร้านอยู่ เวลาหยุดรอให้เอง</p>
   <h3>กรอกโค้ดรับของ</h3><div class="redeem"><input id="redeem" maxlength="60" aria-label="โค้ดรับของ" placeholder="พิมพ์โค้ดที่นี่" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn main" data-act="redeem">ยืนยัน</button></div><p id="redeem-msg" role="status"></p>${pageLink()}
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button><button class="btn wide" data-act="guide">ภาพสอนเปิดใน Safari / Chrome</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.7.1</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
@@ -307,8 +321,20 @@ async function endTurn() {
   if (r.starUp) audio.sfx('star');
   if (r.starUp) await modal('ห้างขึ้นดาว!', `<div class="big"><span>${[1, 2, 3, 4, 5].map(i => star(i <= r.starUp, 36)).join('')}</span><b>${STAR_NAMES[r.starUp]}</b></div><p>${{ 2: 'ขุด B1 ต่อปีกข้าง และลงทุนรอบห้างได้แล้ว', 3: 'เปิด F3-F4 ดาดฟ้า และร้านใหญ่ได้แล้ว', 4: 'เปิด F5, B2 และลานจอดฮอได้แล้ว', 5: 'ตำนานห้างตัวจริง ไม่มีใครเรียกห้างเก่าอีก' }[r.starUp]}</p>${r.starUp > 2 ? '<p class="muted">ค่าดูแลตึกจะขึ้นเดือนละขั้น แตะแถบดาวดูบิลเดือนหน้าได้</p>' : ''}${nextBtn()}`);
   busy = false;
+  const next = queued; queued = null;
   if (!s.ended) announce(r.unlocked);
   if (s.ended) endSheet(); else if (s.drama) dramaSheet(); else if (r.newRequest) toast(`${E.R[r.newRequest.who].name} มีคำขอใหม่`);
+  if (next && !popupOpen()) run(next);
+}
+// ระบบพักเวลาให้เองตอนมีหน้าต่างใดๆ เปิด กำลังเลือกที่วาง หรือไม่ได้ดูจออยู่ โดยไม่ล้างความเร็วที่เลือก
+const popupOpen = () => !!$('dialog[open]');
+let lastStep = performance.now(), held = 0;
+function stepClock() {
+  const now = performance.now(), dt = (now - lastStep) / 1000;
+  lastStep = now;
+  const full = clock.tick(dt, popupOpen() || !!placing || tapping || document.hidden || !!s.ended, busy || now < held); // นิ้วยังแตะจอ หรือเทิร์นก่อนยังเล่นไม่จบ รอก่อน
+  paintClock();
+  if (full) endTurn();
 }
 function dramaSheet() {
   const d = E.dramaView(s);
@@ -322,7 +348,7 @@ function endSheet() {
 }
 // เล่นครบ 3 ปีแล้วเริ่มรอบใหม่ = New Game+ และติดตัวไปทุกรอบถัดไป
 const plus = () => s.newPlus || s.endless || !!s.ended?.canEndless;
-function begin(name, combosFound = [], newPlus = false) { s = E.newGame({ name, seed: crypto.getRandomValues(new Uint32Array(1))[0], combosFound, newPlus }); placing = null; view.x = view.y = null; closeSheet(); save(); render(); }
+function begin(name, combosFound = [], newPlus = false) { s = E.newGame({ name, seed: crypto.getRandomValues(new Uint32Array(1))[0], combosFound, newPlus }); placing = null; clock.reset(true); view.x = view.y = null; closeSheet(); save(); render(); }
 function resume() { closeSheet(); render(); if (s.ended) endSheet(); else if (s.drama) dramaSheet(); }
 const done = (r, text, sound) => { if (!say(r)) return false; const combo = comboKeys().some(c => !combosOn.includes(c)); if (combo || sound) audio.sfx(combo ? 'combo' : sound); save(); render(); if (r.found?.length) toast(`ค้นพบคอมโบ: ${r.found[0].name}`); else if (text) toast(text); announce(r.unlocked); return true; };
 function putAt(f, i) {
@@ -330,11 +356,13 @@ function putAt(f, i) {
   if (!p) return toast(E.S[placing.id].size > 1 ? 'ต้องมีล็อกว่างติดกัน 2 ล็อก' : 'วางตรงนี้ไม่ได้');
   const job = placing, r = job.uid ? E.move(s, job.uid, f, p.slot) : E.place(s, job.id, f, p.slot);
   if (r.ok) placing = null;
-  done(r, job.uid ? 'ย้ายร้านแล้ว' : `${E.S[job.id].name} เข้าตึกแล้ว`, 'place');
+  const go = r.ok && !job.uid && clock.shopPlaced();
+  done(r, job.uid ? 'ย้ายร้านแล้ว' : `${E.S[job.id].name} เข้าตึกแล้ว${go ? ' เวลาเริ่มเดิน' : ''}`, 'place');
 }
 
 const ACT = {
-  close: closeSheet, tray: () => traySheet(), build: buildSheet, plaza: plazaSheet, goal: goalSheet, album: () => albumSheet(), albumTab: ({ tab }) => { albumTab = tab; albumSheet(); }, settings: settingsSheet, coffee: coffeeSheet, guide: guideSheet, redeem: redeemCode, end: endTurn,
+  close: closeSheet, tray: () => traySheet(), build: buildSheet, plaza: plazaSheet, goal: goalSheet, album: () => albumSheet(), albumTab: ({ tab }) => { albumTab = tab; albumSheet(); }, settings: settingsSheet, coffee: coffeeSheet, guide: guideSheet, redeem: redeemCode,
+  speed: () => { if (!busy && s.ended) return endSheet(); if (!busy && s.drama) return dramaSheet(); clock.press(); paintClock(); },
   sound: ({ kind }) => { audio.set(kind, !audio.prefs[kind]); const b = dlg.querySelector(`[data-kind="${kind}"]`); b.textContent = soundText(kind); b.setAttribute('aria-pressed', audio.prefs[kind]); audio.sfx('tap'); },
   zoomIn: () => zoomTo(view.r * 1.35), zoomOut: () => zoomTo(view.r / 1.35),
   cancelPlace: () => { placing = null; render(); },
@@ -372,11 +400,17 @@ const ACT = {
     pending = got;
     sheet('โหลดห้างจากรหัสไหม', `<p>${esc(got.name)} · ${dateText(got.turn)} · ${got.star} ดาว จะมาแทนห้างที่เล่นอยู่</p><div class="acts"><button class="btn" data-act="close">ยกเลิก</button><button class="btn main" data-act="importYes">โหลดเลย</button></div>`, { center: true });
   },
-  importYes: () => { s = pending; pending = null; placing = null; save(); resume(); toast('โหลดห้างแล้ว'); },
+  importYes: () => { s = pending; pending = null; placing = null; clock.reset(); save(); resume(); toast('โหลดห้างแล้ว'); },
 };
 let pending = null;
 const buzz = () => { try { navigator.vibrate?.(30); } catch { /* เครื่องไม่รองรับการสั่น */ } };
-function run(el) { const f = ACT[el.dataset.act]; if (f && !(busy && el.dataset.act !== 'close' && !el.dataset.act.startsWith('zoom'))) { audio.sfx('tap'); f(el.dataset); } }
+let queued = null; // แตะระหว่างยอดขายกำลังลอย: จำไว้แล้วทำต่อทันทีที่เทิร์นจบ
+function run(el) {
+  const f = ACT[el.dataset.act];
+  if (!f) return;
+  if (busy && !/^(close|speed|zoom.*)$/.test(el.dataset.act)) { if (!popupOpen()) queued = el; return; }
+  audio.sfx('tap'); f(el.dataset);
+}
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
@@ -401,9 +435,17 @@ document.addEventListener('keydown', e => {
 // toast และแถบเตือนต้องลอยเหนือ dialog ที่เปิดแบบ modal จึงย้ายเข้าไปอยู่ข้างในตอนเปิด
 new MutationObserver(() => { const home = dlg.open ? dlg : $('#app'); for (const el of [toastEl, brandEl]) if (el.parentNode !== home) home.append(el); if (notice && notice.parentNode !== (dlg.open ? dlg : document.body)) (dlg.open ? dlg : document.body).append(notice); }).observe(dlg, { attributes: true, attributeFilter: ['open'], childList: true });
 
+// เวลาต้องไม่จบเทิร์นคานิ้วที่กำลังกด ไม่งั้นปุ่มถูกวาดใหม่แล้วการแตะหาย
+addEventListener('pointerdown', () => { held = Infinity; }, true);
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () => { held = performance.now() + 120; }, true);
+addEventListener('pointermove', e => { if (!e.buttons && held === Infinity) held = 0; }, true);
+document.addEventListener('visibilitychange', stepClock);
+
 const old = loadSave();
 s = old || E.newGame();
+clock.reset(s.turn === 1 && s.shops.length === 1);
 render();
 titleSheet(old);
+setInterval(stepClock, 100);
 if (isInApp(navigator.userAgent)) guideSheet();
 document.documentElement.dataset.ready = '1';
