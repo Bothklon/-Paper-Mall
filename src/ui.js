@@ -11,6 +11,7 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const names = ['shops', 'combos', 'regulars', 'upgrades', 'events'];
@@ -52,14 +53,25 @@ function render(floats = null) {
   $('#stage').className = c.season;
   const w = world(E, s);
   view.W = w.W; view.H = w.H;
-  let extra = '';
-  if (floats) for (const x of s.shops) if (floats[x.uid]) extra += `<g transform="translate(${DIM.core + (x.slot + E.S[x.id].size / 2) * DIM.slot},${w.y[x.floor] + 70})"><text class="float" text-anchor="middle">+฿${baht(floats[x.uid])}</text></g>`;
-  $('#world').innerHTML = w.svg + extra;
+  const el = $('#world');
+  el.style.setProperty('--now', `${(performance.now() / 1000).toFixed(2)}s`); // วาดใหม่แล้วแอนิเมชันเดินต่อจากจังหวะเดิม
+  el.innerHTML = w.svg;
   if (placing) markSlots();
   const hint = $('#hint');
   hint.hidden = !(placing || (s.turn === 1 && s.shops.length === 1));
   hint.innerHTML = placing ? `<span>${placing.uid ? 'ย้าย' : 'วาง'}${E.S[placing.id].name} แตะล็อกกรอบเขียว</span><button data-act="cancelPlace">ยกเลิก</button>` : '<span>มี 3 ร้านรอเช่า แตะ “รับร้าน” ด้านล่าง</span>';
   layout();
+  if (floats) floatSales(floats, w.y);
+}
+// ยอดขายลอยจาก 5 ร้านที่ขายดีสุด ขนาดและระยะลอยเท่าเดิมทุกระดับซูม
+const BAG = '<path d="M1 6h16l1.500 13h-19z" fill="#df7a4c" stroke="#fff" stroke-width="1.500"/><path d="M5 9V5q0-4 4-4t4 4v4" fill="none" stroke="#8a3a20" stroke-width="2"/>';
+const HEART = '<path d="M9 18Q-1 11 1 5.500 3.500 0 9 5q5.500-5 8 .5Q19 11 9 18z" fill="#d9435f" stroke="#fff" stroke-width="1.500"/>';
+function floatSales(by, y) {
+  const top = s.shops.filter(x => by[x.uid] > 0).sort((a, b) => by[b.uid] - by[a.uid]).slice(0, 5);
+  $('#world').insertAdjacentHTML('beforeend', top.map((x, i) => {
+    const text = `+฿${baht(by[x.uid])}`, half = text.length * 5 + 12, hot = E.floorCombos(s, x.floor).some(c => c.shops.includes(x.id));
+    return `<g transform="translate(${DIM.core + (x.slot + E.S[x.id].size / 2) * DIM.slot},${y[x.floor] + 62}) scale(${(1 / view.k).toFixed(4)})"><g class="float" style="--i:${i}"><g transform="translate(${-half},-15)">${hot ? HEART : BAG}</g><text x="${24 - half}">${text}</text></g></g>`;
+  }).join(''));
 }
 function markSlots() {
   for (const g of document.querySelectorAll('.slot')) {
@@ -69,7 +81,7 @@ function markSlots() {
     const v = E.preview(s, placing.id, f, p.slot, placing.uid || 0);
     g.classList.add('can'); if (v.troubles > 0) g.classList.add('warn'); else if (v.combos.length) g.classList.add('combo');
     const tip = v.troubles > 0 ? 'ร้านตีกัน!' : v.combos.length ? 'ติดคอมโบ!' : '';
-    if (tip) g.insertAdjacentHTML('beforeend', `<text class="tip" x="52" y="100" text-anchor="middle">${tip}</text>`);
+    if (tip) g.insertAdjacentHTML('beforeend', `<text class="tip" x="${DIM.slot / 2}" y="88" text-anchor="middle">${tip}</text>`);
   }
 }
 // หาจุดวางจากล็อกที่แตะ ร้าน 2 ล็อกแตะช่องซ้ายหรือขวาก็ได้
@@ -84,18 +96,20 @@ function target(f, i) {
 }
 
 // ---------- ซูม / ปัด: ใช้ตัวคูณเดียวทั้งแกน X และ Y เสมอ ----------
-const view = { W: 400, H: 400, r: Math.max(1, Math.min(6, parseFloat(store.get(ZOOM)) || 1)), x: null, y: null, k: 1 };
+const view = { W: 400, H: 400, r: Math.max(1, Math.min(6, parseFloat(store.get(ZOOM)) || 1)), auto: !parseFloat(store.get(ZOOM)), x: null, y: null, k: 1 };
 function layout() {
   const { width: w, height: h } = $('#stage').getBoundingClientRect();
   if (!w || !h) return;
   const fit = Math.min(w / view.W, h / view.H), max = Math.max(2.4, fit * 1.8);
+  if (view.auto) view.r = Math.max(1, .68 / fit); // ยังไม่เคยซูมเอง: ตึกกว้างแค่ไหนป้ายก็ยังอ่านออก
   const k = Math.min(max, fit * view.r), vw = view.W * k, vh = view.H * k;
   view.fit = fit; view.max = max; view.k = k; view.r = k / fit;
-  view.x = vw <= w ? (w - vw) / 2 : Math.min(0, Math.max(w - vw, view.x ?? (w - vw) / 2));
-  view.y = vh <= h ? h - vh : Math.min(0, Math.max(h - vh, view.y ?? h - vh));
+  view.x = vw <= w ? (w - vw) / 2 : Math.min(0, Math.max(w - vw, view.x ?? 0));
+  view.y = vh <= h ? h - vh - Math.min(70, (h - vh) * .25) : Math.min(0, Math.max(h - vh, view.y ?? h - vh));
   $('#world').setAttribute('transform', `translate(${view.x.toFixed(2)} ${view.y.toFixed(2)}) scale(${k.toFixed(4)})`);
 }
 function zoomTo(r, cx, cy) {
+  view.auto = false;
   const b = $('#stage').getBoundingClientRect(), x = cx ?? b.width / 2, y = cy ?? b.height / 2, old = view.k;
   const k = Math.max(view.fit, Math.min(view.max, r * view.fit));
   view.x = x - (x - view.x) * k / old; view.y = y - (y - view.y) * k / old; view.r = k / view.fit;
@@ -116,12 +130,12 @@ addEventListener('pointermove', e => {
   const f = fingers.get(e.pointerId); if (!f) return;
   const p = local(e);
   if (!dragged && Math.hypot(e.clientX - f.sx, e.clientY - f.sy) < 8) return;
-  dragged = true;
+  dragged = true; stage.classList.add('moving');
   if (fingers.size === 1) { view.x += p.x - f.x; view.y += p.y - f.y; layout(); }
   Object.assign(f, p);
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = gap(); zoomTo(view.r * d / pinch, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch = d; }
 });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { fingers.delete(e.pointerId); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { fingers.delete(e.pointerId); if (!fingers.size) stage.classList.remove('moving'); });
 stage.addEventListener('wheel', e => { e.preventDefault(); const p = local(e); if (e.ctrlKey) zoomTo(view.r * Math.exp(-e.deltaY / 400), p.x, p.y); else { view.x -= e.deltaX; view.y -= e.deltaY; layout(); } }, { passive: false });
 new ResizeObserver(layout).observe(stage);
 
@@ -194,7 +208,7 @@ function albumSheet() {
 function settingsSheet() {
   sheet('ตั้งค่า', `<h3>วิธีเล่นสั้นๆ</h3><p>ต้นเดือนรับร้านและจองกิจกรรม ปลายเดือนเก็บค่าเช่าแล้วจ่ายบิล วางร้านให้ติดคอมโบ เลี่ยงกลิ่นกับเสียงกวน ปั้นให้ถึง 3 ดาวใน 3 ปี</p>
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button></div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.1.0</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.2.0</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
@@ -213,7 +227,7 @@ async function endTurn() {
   const r = E.endTurn(s);
   if (!say(r)) { if (s.drama) dramaSheet(); else if (s.ended) endSheet(); return; }
   busy = true; save(); render(r.byUid);
-  await wait(matchMedia('(prefers-reduced-motion: reduce)').matches ? 60 : 900);
+  await wait(calm.matches ? 60 : 1250);
   const net = r.gp + r.rent - r.bill;
   if (r.late) await modal(`ใบสรุป ${dateText(r.turn)}`, `<div class="receipt"><div><span>GP${r.fever ? ' (นาทีทอง x2)' : ''}</span><b>+${baht(r.gp)}</b></div><div><span>ค่าเช่าทั้งเดือน</span><b>+${baht(r.rent)}</b></div><div><span>บิลประจำเดือน</span><b class="bad">-${baht(r.bill)}</b></div><div class="sum"><span>สุทธิ</span><span>${signed(net)}</span></div></div><p class="muted">คนเดิน ${r.traffic} · เรตติ้ง ${r.ratingDelta >= 0 ? '+' : ''}${r.ratingDelta}</p>${noteList(r.notes)}${nextBtn()}`);
   else if (r.notes.length) await modal('ข่าวในห้าง', `<p>GP ครึ่งเดือนแรก <b>+${baht(r.gp)}</b></p>${noteList(r.notes)}${nextBtn()}`);
@@ -288,8 +302,16 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   if (stage.contains(el) && !el.closest('#zoom,#hint') && dragged) { dragged = false; return; }
-  run(el);
+  if (el.matches('.slot') && !calm.matches) tap(el); else run(el);
 });
+// แตะร้าน: ยุบแล้วเด้งคืนก่อน ค่อยเปิดแผ่นร้าน
+let tapping = false;
+async function tap(el) {
+  if (tapping || busy) return;
+  tapping = true; el.classList.add('tap');
+  await wait(190);
+  tapping = false; el.classList.remove('tap'); if (!busy && !dlg.open) run(el);
+}
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA/.test(e.target.tagName);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('g[data-act]')) { e.preventDefault(); run(e.target.closest('g[data-act]')); }

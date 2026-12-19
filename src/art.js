@@ -1,5 +1,6 @@
 // ภาพ SVG ทั้งหมดวาดด้วยโค้ด ตัวละครใช้สัดส่วนและเส้นหมึกฐาน V4 (กรอบ 100x170)
-// v0.1 เป็นชุดภาพชั่วคราว: เปลี่ยนเป็นไฟล์อาร์ตจริงได้ที่ person() และ shopIcon()
+// ภาพร้านจริงอยู่ที่ shop-scenes.js ร้านที่ยังไม่มีฉากจะใช้ภาพชั่วคราวจาก draft()
+import { hasScene, shopScene } from './shop-scenes.js';
 const INK = '#231A14', CREAM = '#FFFDF7';
 const SKIN = [['#f0cbaa', '#deb998'], ['#e0ad83', '#c9946b'], ['#c98f66', '#ad7550']];
 const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -172,36 +173,69 @@ export const CAT = { food: ['#f7d9ae', '#d95f43'], fashion: ['#f3d3da', '#a84370
 export const star = (on, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1l2.700 6 6.300.600-4.800 4.300 1.500 6.400L10 14.900 4.300 18.300l1.500-6.400L1 7.600 7.300 7z" fill="${on ? '#ffc845' : '#0002'}" stroke="${on ? '#9a5b12' : '#fff8'}" stroke-width="1.300" stroke-linejoin="round"/></svg>`;
 
 // ---------- ตึกผ่าซีก ----------
-export const DIM = { core: 60, slot: 104, floor: 128, right: 24, roof: 96, street: 64 };
+export const DIM = { core: 60, slot: 150, floor: 104, right: 10, roof: 96, street: 64 };
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-function shopCell(E, s, x, t, w) {
-  const d = E.S[x.id], [wall, sign] = CAT[d.cat], mood = E.mood(s, x, t), n = E.crowd(s, x, t), bad = E.troubles(s, x), two = d.size > 1;
-  const combo = E.floorCombos(s, x.floor).some(c => c.shops.includes(x.id));
-  const guests = Array.from({ length: n }, (_, i) => {
-    const g = d.groups[(x.uid + s.turn + i) % d.groups.length], look = WALKERS[g][(x.uid * 3 + s.turn + i) % 2];
-    return `<g transform="translate(${(two ? 96 : 36) + i * (two ? 34 : 13)},${47 + i % 2 * 3}) scale(.42)">${person(look, s.feverOn || combo ? 'happy' : 'main')}</g>`;
-  }).join('');
-  const shelf = Array.from({ length: two ? 3 : 1 }, (_, i) => `<g transform="translate(${(two ? 62 : 58) + i * 46},35) scale(.82)" opacity=".92">${ICON[x.id]}</g>`).join('');
-  const lamps = x.level > 1 ? Array.from({ length: Math.floor((w - 12) / 12) }, (_, i) => `<circle cx="${12 + i * 12}" cy="32" r="2.600" fill="${x.level === 3 ? (i % 2 ? '#ffc845' : '#ff8f6b') : '#fff3c4'}"/>`).join('') : '';
-  const marks = [combo && '<g class="mark"><circle r="10" fill="#ffc845" stroke="#9a5b12" stroke-width="1.600"/><path d="M0-6l1.800 4 4.200.400-3.200 2.800 1 4.200L0 3.200l-3.800 2.200 1-4.200L-6-1.600l4.200-.4z" fill="#9a5b12"/></g>', (bad.length || x.bad >= 3) && '<g class="mark"><circle r="10" fill="#c2332b" stroke="#fff" stroke-width="1.600"/><path d="M0-5.500v6" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cy="4.600" r="1.800" fill="#fff"/></g>'].filter(Boolean);
-  return `<rect x="2" y="4" width="${w - 4}" height="120" fill="${wall}"/><path d="M2 4h${w - 4}v46H2z" fill="#fff" opacity=".22"/>${shelf}<path d="M2 112h${w - 4}v12H2z" fill="#fffaf0"/><path d="M2 112h${w - 4}" stroke="${sign}" stroke-opacity=".35" stroke-width="2"/>
-  <g transform="translate(${two ? 12 : 2},35) scale(.44)">${person(OWNERS[x.id], mood)}</g><path d="M5 88h${two ? 62 : 42}v24H5z" fill="${sign}"/><path d="M3 84h${two ? 66 : 46}v6H3z" fill="#fff6e2"/>${mood === 'sleepy' ? '<text x="36" y="48" font-size="15" font-weight="700" fill="#476b94">z z</text>' : ''}${guests}
-  <path d="M0 5h${w}v25l-4 4-4-4-${w - 16} 0-4 4-4-4z" fill="${sign}"/><path d="M0 5h${w}v5H0z" fill="#fff" opacity=".2"/><text x="${w / 2}" y="26" text-anchor="middle" class="sign">${d.short}</text>${lamps}
-  ${E.hasFix(s, x, 'smell') ? `<path d="M${w - 18} 38h12v9h-12z" fill="#7a8f94"/><path d="M${w - 16} 41h8M${w - 16} 44h8" stroke="#fff" stroke-width="1.200"/>` : ''}${E.hasFix(s, x, 'sound') ? `<path d="M${w - 6} 34v78" stroke="#8a6bb0" stroke-width="5" stroke-dasharray="5 3"/>` : ''}
-  ${marks.map((m, i) => `<g transform="translate(${w - 13 - i * 23},49)">${m}</g>`).join('')}`;
+// จังหวะเฉพาะตัว: คำนวณจากเลขประจำตัว จึงต่างกันทุกคนแต่ไม่กระโดดเมื่อวาดฉากใหม่
+const beat = n => { const r = k => { const v = Math.sin((n + 1) * k) * 43758.5453; return v - Math.floor(v); }; return `--d:-${(.2 + r(12.9898) * 2.3).toFixed(2)}s;--v:${(r(78.233) * .6 - .3).toFixed(2)}`; };
+// วางตัวละครให้เท้าแตะพื้น y 97 กลุ่มนอกวางตำแหน่ง กลุ่มใน .act ขยับ
+const FOOT = 97, BODY_K = .38;
+const actor = (p, mood, x, n) => `<g transform="translate(${x},${(FOOT - 170 * BODY_K).toFixed(1)}) scale(${BODY_K})"><g class="act" style="${beat(n)}">${person(p, mood)}</g></g>`;
+export function motionOf(E, s, x, n) {
+  if (E.troubles(s, x).some(p => p.kind !== 'price')) return 'm-annoyed';
+  if (s.feverOn || E.floorCombos(s, x.floor).some(c => c.shops.includes(x.id))) return 'm-hype';
+  return n ? 'm-idle' : 'm-quiet';
 }
-const emptyCell = () => `<rect x="2" y="4" width="100" height="120" fill="#c9d3cf"/><path d="M8 12h88v100H8z" fill="#aebbb7"/>${Array.from({ length: 8 }, (_, i) => `<path d="M8 ${22 + i * 12}h88" stroke="#93a29e" stroke-width="1.600"/>`).join('')}<path d="M2 112h100v12H2z" fill="#e9e4d6"/><g transform="rotate(-3 52 64)"><path d="M10 48h84v30H10z" fill="#fff6e2" stroke="#7d6a55" stroke-width="1.400"/><text x="52" y="69" text-anchor="middle" font-size="16" font-weight="700" fill="#5b4a3a">ว่างให้เช่า</text></g>`;
+const SCENE_MOOD = { 'm-hype': 'happy', 'm-annoyed': 'angry', 'm-quiet': 'sleepy' };
+// ภาพชั่วคราว 3 เลเยอร์
+function draft(id, w, two) {
+  const [wall, sign] = CAT[id.cat], icon = (x, y, k) => `<g transform="translate(${x},${y}) scale(${k})" opacity=".85">${ICON[id.id]}</g>`, cx = two ? 170 : 78;
+  const bulbs = Array.from({ length: Math.floor((w - 12) / 14) }, (_, i) => `<circle cx="${13 + i * 14}" cy="35" r="2.400"/>`).join('');
+  return {
+    back: `<path d="M0 4h${w}v100H0z" fill="${wall}"/><path d="M0 4h9v86l-9 8zM${w} 4h-9v86l9 8z" fill="#231A14" opacity=".1"/><path d="M0 90h${w}v14H0z" fill="#fffaf0"/><path d="M0 90h${w}" stroke="${sign}" stroke-opacity=".35" stroke-width="2"/>${icon(cx, 37, .9)}<g class="lv2"><path d="M${cx - 22} 76h84v4h-84z" fill="${sign}" opacity=".5"/>${icon(cx - 22, 42, .5)}${icon(cx + 40, 42, .5)}</g><g class="lv3"><path d="M${cx + 6} 32h24l26 58H${cx - 20}z" fill="#fff0b8" opacity=".5"/></g>`,
+    counter: `<path d="M3 77h${two ? 84 : 44}v20H3z" fill="${sign}"/><path d="M3 77h${two ? 84 : 44}v5H3z" fill="#231A14" opacity=".25"/><path d="M1 72h${two ? 88 : 48}v6H1z" fill="#fff6e2"/>`,
+    front: `<path d="M0 32h${w}v5H0z" fill="#231A14" opacity=".14"/><path d="M0 2h${w}v29l-4 4-4-4H8l-4 4-4-4z" fill="${sign}"/><g class="lv2" fill="#fff3c4">${bulbs}</g><path class="lv3" d="M1.500 4h${w - 3}v98h-${w - 3}z" fill="none" stroke="#ffc845" stroke-width="3"/>`,
+  };
+}
+function shopCell(E, s, x, t, w) {
+  const d = E.S[x.id], mood = E.mood(s, x, t), n = E.crowd(s, x, t), bad = E.troubles(s, x), two = d.size > 1, real = hasScene(x.id), motion = motionOf(E, s, x, n);
+  const combo = E.floorCombos(s, x.floor).some(c => c.shops.includes(x.id));
+  const looks = Array.from({ length: n }, (_, i) => {
+    const g = d.groups[(x.uid + s.turn + i) % d.groups.length];
+    return WALKERS[g][(x.uid * 3 + s.turn + i) % 2];
+  });
+  const star = '<g class="mark"><circle r="10" fill="#ffc845" stroke="#9a5b12" stroke-width="1.600"/><path class="glint" d="M0-6.500l1.900 4.300 4.600.400-3.500 3 1.100 4.600L0 3.400l-4.100 2.400 1.100-4.600-3.500-3 4.600-.4z" fill="#9a5b12"/></g>';
+  const alert = '<g class="mark"><circle r="10" fill="#c2332b" stroke="#fff" stroke-width="1.600"/><path d="M0-5.500v6" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cy="4.600" r="1.800" fill="#fff"/></g>';
+  const warn = bad.length || x.bad >= 3, size = (combo || warn) && d.short.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, '').length > 7 ? 18 : 21;
+  let body;
+  if (real) body = `<path d="M0 2h${w}v102H0z" fill="#231A14"/><g transform="translate(1,2)">${shopScene(x.id, { level: x.level, mood: SCENE_MOOD[motion] || 'main', guests: looks, uid: x.uid, smell: bad.some(p => p.kind === 'smell') })}</g>`;
+  else {
+    const art = draft(d, w, two), guests = looks.map((p, i) => actor(p, s.feverOn || combo ? 'happy' : 'main', (two ? 122 : 42) + i * (two ? 52 : 34), x.uid * 7 + i + 1)).join('');
+    body = `${art.back}${actor(OWNERS[x.id], mood, 4, x.uid * 7)}${art.counter}${mood === 'sleepy' ? '<text x="46" y="56" font-size="18" font-weight="700" fill="#476b94">z z</text>' : ''}${guests}${art.front}<text x="${w / 2}" y="22.500" text-anchor="middle" class="sign" style="font-size:${size}px">${d.short}</text>`;
+  }
+  // ฉากจริงเลเวล 3 มีโลโก้นีออนมุมซ้าย ดาวคอมโบจึงย้ายไปมุมขวา ถ้ามีป้ายเตือนอยู่แล้วให้ลงมาต่อข้างใต้
+  const right = w - 13, logo = real && x.level === 3, under = logo && warn, starAt = `${logo ? right : 13},${under ? E.hasFix(s, x, 'smell') ? 62 : 48 : 16}`;
+  return `<g class="lv-${x.level} ${motion}">${body}
+  ${E.hasFix(s, x, 'smell') ? `<path d="M${w - 20} 38h14v10h-14z" fill="#7a8f94"/><path d="M${w - 17} 41.500h8M${w - 17} 45h8" stroke="#fff" stroke-width="1.400"/>` : ''}${E.hasFix(s, x, 'sound') ? `<path d="M${w - 4} 34v62" stroke="#8a6bb0" stroke-width="5" stroke-dasharray="5 3"/>` : ''}
+  ${combo ? `<g transform="translate(${starAt})">${star}</g>` : ''}${warn ? `<g transform="translate(${right},16)">${alert}</g>` : ''}</g>`;
+}
+const emptyCell = () => `<path d="M0 4h150v100H0z" fill="#c9d3cf"/><path d="M8 12h134v80H8z" fill="#aebbb7"/>${Array.from({ length: 6 }, (_, i) => `<path d="M8 ${22 + i * 12}h134" stroke="#93a29e" stroke-width="1.600"/>`).join('')}<path d="M0 92h150v12H0z" fill="#e9e4d6"/><g transform="rotate(-3 75 54)"><path d="M18 35h114v36H18z" fill="#fff6e2" stroke="#7d6a55" stroke-width="1.400"/><text x="75" y="60" text-anchor="middle" font-size="21" font-weight="700" fill="#5b4a3a">ว่างให้เช่า</text></g>`;
 
 const tree = x => `<g transform="translate(${x},0)"><path d="M-2 -18h4v20h-4z" fill="#8a5a3c"/><circle cy="-26" r="13" fill="#5f9a6b"/><circle cx="-5" cy="-30" r="7" fill="#82b87f"/></g>`;
 function streetArt(s, E, w) {
   const art = { foodfair: ['#df7a4c', 'ตลาดนัดของกิน'], bookfair: ['#2f7762', 'สัปดาห์หนังสือ'], concert: ['#5f4d9a', 'มินิคอนเสิร์ต'], petfair: ['#b5487a', 'สัตว์เลี้ยงสายมู'] }[s.event];
-  const mid = w / 2 + 10;
-  const stage = art ? `<path d="M${mid - 78} 8h156v34H${mid - 78}z" fill="${art[0]}"/><path d="M${mid - 78} 8h156v6H${mid - 78}z" fill="#ffc845"/><text x="${mid}" y="33" text-anchor="middle" class="sign">${art[1]}</text>`
-    : `<path d="M${mid - 62} 12h124v28H${mid - 62}z" fill="#fff6e2" stroke="#b9a88c" stroke-width="1.500"/><text x="${mid}" y="32" text-anchor="middle" font-size="15" font-weight="700" fill="#5b4a3a">ลานกิจกรรม</text>`;
-  const bus = `<g transform="translate(26,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-16 -2h32v20h-32z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="13" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">BUS</text></g>`;
+  const mid = w / 2 + 14;
+  const stage = art ? `<g class="plaza"><path d="M${mid - 96} 1h192v33H${mid - 96}z" fill="${art[0]}"/><path d="M${mid - 96} 1h192v4H${mid - 96}z" fill="#ffc845"/><text x="${mid}" y="27" text-anchor="middle" class="sign">${art[1]}</text></g>`
+    : `<g class="plaza"><path d="M${mid - 74} 4h148v30H${mid - 74}z" fill="#fff6e2" stroke="#b9a88c" stroke-width="1.500"/><text x="${mid}" y="26" text-anchor="middle" font-size="20" font-weight="700" fill="#5b4a3a">ลานกิจกรรม</text></g>`;
+  const bus = `<g transform="translate(34,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-25 -2h50v25h-50z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="18" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">BUS</text></g>`;
   const van = E.has(s, 'songthaew') ? `<g transform="translate(${w - 62},20)"><path d="M0 0h36v-8h12l6 10v16H0z" fill="#c2463c"/><path d="M4 2h28v8H4zM38-4h8l4 7H38z" fill="#d9eef0"/><circle cx="11" cy="19" r="6"/><circle cx="43" cy="19" r="6"/></g>` : '';
-  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="22" fill="#6d747a"/><path d="M-3000 53h6000" stroke="#f4e6a8" stroke-width="2" stroke-dasharray="18 14"/>${bus}${stage}${van}`;
+  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="22" fill="#6d747a"/><path d="M-3000 53h6000" stroke="#f4e6a8" stroke-width="2" stroke-dasharray="18 14"/>${bus}${stage}${van}<g transform="translate(-260,36) scale(.8)"><g class="fx-bus" style="--go:${(w + 620) / .8}px"><path d="M4 0h92q6 0 6 6v22H0V4q0-4 4-4z" fill="#e8a33c"/><path d="M0 17h102v5H0z" fill="#c2463c"/><path d="M7 5h15v10H7zM26 5h15v10H26zM45 5h15v10H45zM64 5h15v10H64zM84 5h14v12H84z" fill="#d9eef0"/><circle cx="20" cy="29" r="6.500"/><circle cx="80" cy="29" r="6.500"/><circle cx="20" cy="29" r="2.500" fill="#b7c9c6"/><circle cx="80" cy="29" r="2.500" fill="#b7c9c6"/></g></g>`;
+}
+// ขั้นบันไดเลื่อนทีละ 1 ช่วงพอดี วนแล้วจึงไม่เห็นรอยต่อ
+function escArt(st) {
+  if (!st) return '<path d="M8 100h9V90h8V80h8V70h8V60h10" fill="none" stroke="#8f8378" stroke-width="4"/>';
+  const ok = st === 'ok', steps = Array.from({ length: 7 }, (_, i) => `<path d="M${14 + i * 5} ${99 - i * 7}h9v-5"/>`).join('');
+  return `<path d="M7 98h13L43 63h9" fill="none" stroke="${ok ? '#37545a' : '#8f8378'}" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#ramp)"><g class="fx-steps" fill="none" stroke="${ok ? '#b9d4d2' : '#c9beb0'}" stroke-width="2">${steps}</g></g><path d="M8 85h9L40 50h12" fill="none" stroke="${ok ? '#e4573d' : '#b5a999'}" stroke-width="3.500" stroke-linejoin="round"/>${st === 'broken' ? '<g transform="rotate(-9 30 80)"><path d="M6 66h48v27H6z" fill="#ffc845" stroke="#231A14" stroke-width="1.500"/><text x="30" y="87" text-anchor="middle" font-size="20" font-weight="800">พัง</text></g>' : ''}`;
 }
 export function world(E, s) {
   const fl = E.builtFloors(s), t = E.traffic(s), slots = Math.max(...fl.map(f => E.slotCount(s, f)));
@@ -209,31 +243,31 @@ export function world(E, s) {
   const baseW = f => DIM.core + DIM.slot * E.slotCount(s, f) + 12, top = baseW(up[0]), streetY = DIM.roof + up.length * DIM.floor;
   const y = {}; up.forEach((f, i) => { y[f] = DIM.roof + i * DIM.floor; }); down.forEach((f, i) => { y[f] = streetY + DIM.street + i * DIM.floor; });
   const H = streetY + DIM.street + down.length * DIM.floor + (down.length ? 12 : 0);
-  let o = `<g class="far">${[-560, -430, -330, -210, -90, 40, 170, 300, 420, 540, 690, 820].map((x, i) => `<rect x="${x}" y="${streetY - 330 - (i * 97) % 230}" width="${84 + i % 3 * 18}" height="620" fill="${i % 2 ? '#a9cfd0' : '#b9dad6'}"/>`).join('')}${[[40, 690], [250, 770], [-160, 820], [480, 720]].map(([x, u]) => `<path d="M${x} ${streetY - u}q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7" opacity=".8"/>`).join('')}</g>`;
+  let o = `<defs><clipPath id="ramp"><path d="M14 103L45 59l9 0v8h-6L24 103z"/></clipPath></defs><g class="far">${[-560, -430, -330, -210, -90, 40, 170, 300, 420, 540, 690, 820].map((x, i) => `<rect x="${x}" y="${streetY - 330 - (i * 97) % 230}" width="${84 + i % 3 * 18}" height="620" fill="${i % 2 ? '#a9cfd0' : '#b9dad6'}"/>`).join('')}${[430, 560, 330, 690, 500].map((u, i) => `<g transform="translate(-240,${streetY - u})"><g class="fx-cloud" style="--go:${W + 480}px;--t:${[46, 58, 52, 41, 60][i]}s;--d:${[-9, -31, -38, -20, -52][i]}s;--rest:${Math.round((W + 480) * [.2, .53, .73, .49, .87][i])}px"><path d="M0 0q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7" opacity=".85"/></g></g>`).join('')}</g>`;
   if (E.has(s, 'condo')) o += `<g transform="translate(${W + 10},${streetY - 250})"><path d="M0 0h80v250H0z" fill="#e9b596"/>${Array.from({ length: 18 }, (_, i) => `<rect x="${10 + i % 3 * 22}" y="${14 + Math.floor(i / 3) * 34}" width="14" height="20" fill="#7fb4ba"/>`).join('')}</g>`;
   if (E.has(s, 'office')) o += `<g transform="translate(-96,${streetY - 290})"><path d="M0 0h88v290H0z" fill="#7fa3bd"/>${Array.from({ length: 8 }, (_, i) => `<path d="M8 ${16 + i * 32}h72v14H8z" fill="#d9eef0"/>`).join('')}</g>`;
   o += `<rect x="-3000" y="${streetY}" width="6000" height="4000" fill="#a98563"/>`;
   if (E.has(s, 'park')) o += [-24, -62, -100, W + 22, W + 60].map(x => `<g transform="translate(0,${streetY + 2})">${tree(x)}</g>`).join('');
   // ป้ายห้างและดาดฟ้า
   o += `<path d="M0 ${DIM.roof - 8}h${top}v10H0z" fill="#f4ecd8" stroke="#8a7a66" stroke-width="1.500"/>`;
-  const signW = Math.min(top - 16, 260), sx = s.roof ? 8 : (top - signW) / 2;
+  const signW = Math.min(top - 16, 330), sx = s.roof ? 8 : (top - signW) / 2;
   if (s.roof) {
     o += `<path d="M0 ${DIM.roof - 22}h${top}" stroke="#5f8f8c" stroke-width="3"/>${Array.from({ length: Math.floor(top / 20) }, (_, i) => `<path d="M${6 + i * 20} ${DIM.roof - 22}v14" stroke="#5f8f8c" stroke-width="2"/>`).join('')}`;
     if (E.has(s, 'garden')) o += [signW + 22, signW + 48].map(x => `<g transform="translate(${x},${DIM.roof - 10})">${tree(0)}</g>`).join('');
     if (E.has(s, 'beer')) o += `<g transform="translate(${top - 64},${DIM.roof - 48})"><path d="M0 12L28 0l28 12z" fill="#e8a33c"/><path d="M26 10h4v30h-4z" fill="#8a5a3c"/><path d="M10 24h36v4H10z" fill="#8a5a3c"/></g>`;
     if (E.has(s, 'heli')) o += `<g transform="translate(${top / 2 + 26},${DIM.roof - 78})"><path d="M0 10q0-12 22-12 12 0 16 10l26-4v6l-26 8H12Q0 18 0 10z" fill="#c2463c"/><path d="M4 8q2-7 12-7v8z" fill="#d9eef0"/><path d="M-12-8h66" stroke="#50585c" stroke-width="3"/><path d="M8 22h28" stroke="#50585c" stroke-width="2.500"/></g>`;
   }
-  o += `<g transform="translate(${sx},${s.roof ? 2 : 34})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(20, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text></g>`;
+  o += `<g transform="translate(${sx},${s.roof ? 2 : 34})"><path d="M${signW * .2} 40v18M${signW * .8} 40v18" stroke="#50585c" stroke-width="4"/><rect x="3" y="5" width="${signW}" height="42" rx="5" fill="#173f42" opacity=".35"/><rect width="${signW}" height="42" rx="5" fill="#e4573d"/><rect x="5" y="5" width="${signW - 10}" height="32" rx="2" fill="#fff3d1"/><text x="${signW / 2}" y="28" text-anchor="middle" font-size="${Math.min(24, Math.round((signW - 24) / Math.max(8, s.name.length) * 1.75))}" font-weight="800" fill="#b23a25">${esc(s.name)}</text></g>`;
   for (const f of [...up, ...down]) {
     const n = E.slotCount(s, f), fw = baseW(f), upF = E.above(s, f), st = s.escalators[f], act = E.floorCombos(s, f);
-    o += `<g transform="translate(0,${y[f]})"><rect width="${fw}" height="${DIM.floor}" fill="${f[0] === 'B' ? '#63858a' : '#3f8f93'}"/><rect x="4" y="4" width="${DIM.core - 8}" height="${DIM.floor - 8}" fill="${f[0] === 'B' ? '#b7c9c6' : '#d8efeb'}"/><path d="M4 120L52 40M4 90L34 40" stroke="#fff" stroke-width="5" opacity=".5"/>
-    <text x="30" y="27" text-anchor="middle" font-size="20" font-weight="800" fill="#173f42">${f}</text><text x="30" y="46" text-anchor="middle" font-size="15" font-weight="700" fill="#2f5f5e">${t.byFloor[f]} คน</text>`;
-    if (upF) o += `<g class="esc${st === 'ok' ? '' : ' off'}" data-act="esc" data-floor="${f}" role="button" tabindex="0" aria-label="บันไดเลื่อน ${f} ไป ${upF} ${st === 'ok' ? 'ใช้งานได้' : st === 'broken' ? 'พัง' : 'ยังไม่มี'}"><rect x="4" y="52" width="52" height="70" fill="#fff0"/>${st ? `<path d="M8 118h14l24-40h8" fill="none" stroke="${st === 'ok' ? '#37545a' : '#8f8378'}" stroke-width="9" stroke-linejoin="round"/><path d="M8 108h10l24-40h10" fill="none" stroke="${st === 'ok' ? '#e4573d' : '#b5a999'}" stroke-width="3.500" stroke-linejoin="round"/>` : `<path d="M9 119h8v-11h8V97h8V86h8V75h10" fill="none" stroke="#8f8378" stroke-width="4"/>`}${st === 'broken' ? '<g transform="rotate(-8 30 98)"><rect x="8" y="86" width="44" height="24" fill="#ffc845" stroke="#231A14" stroke-width="1.500"/><text x="30" y="104" text-anchor="middle" font-size="16" font-weight="800">พัง</text></g>' : ''}</g>`;
-    else if (E.has(s, 'lift')) o += '<rect x="14" y="62" width="32" height="52" fill="#9fd3d8" stroke="#37545a" stroke-width="3"/><path d="M30 62v52" stroke="#37545a" stroke-width="2"/>';
-    if (f === 'B1' && E.has(s, 'train')) o += `<g transform="translate(-118,62)"><rect width="112" height="46" rx="8" fill="#fffaf0"/><path d="M0 28h112v8H0z" fill="#2f7fb0"/><path d="M10 8h22v14H10zM40 8h22v14H40zM70 8h22v14H70z" fill="#7fb4ba"/></g>`;
+    o += `<g transform="translate(0,${y[f]})"><rect width="${fw}" height="${DIM.floor}" fill="${f[0] === 'B' ? '#63858a' : '#3f8f93'}"/><rect x="4" y="4" width="${DIM.core - 8}" height="${DIM.floor - 8}" fill="${f[0] === 'B' ? '#b7c9c6' : '#d8efeb'}"/><path d="M4 98L52 34M4 74L34 34" stroke="#fff" stroke-width="5" opacity=".5"/>
+    <text x="30" y="23" text-anchor="middle" font-size="21" font-weight="800" fill="#173f42">${f}</text><g fill="#2f5f5e"><circle cx="12" cy="32" r="3.600"/><path d="M6 44q0-7 6-7t6 7z"/><text x="37" y="44" text-anchor="middle" font-size="20" font-weight="700">${t.byFloor[f]}</text></g>`;
+    if (upF) o += `<g class="esc${st === 'ok' ? '' : ' off'}" data-act="esc" data-floor="${f}" role="button" tabindex="0" aria-label="บันไดเลื่อน ${f} ไป ${upF} ${st === 'ok' ? 'ใช้งานได้' : st === 'broken' ? 'พัง' : 'ยังไม่มี'}"><rect x="4" y="46" width="52" height="56" fill="#fff0"/>${escArt(st)}</g>`;
+    else if (E.has(s, 'lift')) o += '<rect x="14" y="50" width="32" height="49" fill="#9fd3d8" stroke="#37545a" stroke-width="3"/><path d="M30 50v49" stroke="#37545a" stroke-width="2"/>';
+    if (f === 'B1' && E.has(s, 'train')) o += `<g transform="translate(-118,52)"><rect width="112" height="46" rx="8" fill="#fffaf0"/><path d="M0 28h112v8H0z" fill="#2f7fb0"/><path d="M10 8h22v14H10zM40 8h22v14H40zM70 8h22v14H70z" fill="#7fb4ba"/></g>`;
     for (let i = 0; i < n;) {
       const x = E.shopAt(s, f, i), size = x ? E.S[x.id].size : 1, w = DIM.slot * size;
-      o += `<g class="slot${s.feverOn && x ? ' hot' : ''}" data-act="slot" data-floor="${f}" data-slot="${i}" ${x ? `data-uid="${x.uid}"` : ''} role="button" tabindex="0" aria-label="${x ? esc(E.S[x.id].name) : 'ล็อกว่าง'} ชั้น ${f} ล็อก ${i + 1}" transform="translate(${DIM.core + i * DIM.slot},0)">${x ? shopCell(E, s, x, t, w) : emptyCell()}<rect class="ring" x="3" y="5" width="${w - 6}" height="118"/></g>`;
+      o += `<g class="slot${s.feverOn && x ? ' hot' : ''}" data-act="slot" data-floor="${f}" data-slot="${i}" ${x ? `data-uid="${x.uid}"` : ''} role="button" tabindex="0" aria-label="${x ? esc(E.S[x.id].name) : 'ล็อกว่าง'} ชั้น ${f} ล็อก ${i + 1}" transform="translate(${DIM.core + i * DIM.slot},0)"><g class="juice" style="transform-origin:${w / 2}px ${DIM.floor / 2}px">${x ? shopCell(E, s, x, t, w) : emptyCell()}<path d="M${w} 4v100" stroke="#173f42" stroke-width="2"/><rect class="ring" x="3" y="5" width="${w - 6}" height="${DIM.floor - 8}"/></g></g>`;
       i += size;
     }
     if (act.length) o += `<path d="M${DIM.core} 2h${n * DIM.slot}" stroke="#ffc845" stroke-width="5"/>`;

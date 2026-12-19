@@ -8,8 +8,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 svg text { font-family: inherit; }
 #app { position: relative; display: flex; flex-direction: column; height: 100dvh; width: 100%; max-width: max(390px, 56.25dvh); margin: auto; background: #cfe9e6; overflow: hidden; box-shadow: 0 0 0 6px #0002; }
 
-#hud { position: relative; z-index: 3; padding: calc(6px + env(safe-area-inset-top)) 8px 8px; background: var(--teal); color: #fff; border-bottom: 5px solid var(--gold); box-shadow: 0 4px 0 #0002; }
-.row + .row { margin-top: 5px; }
+#hud { position: relative; z-index: 3; padding: calc(4px + env(safe-area-inset-top)) 8px 6px; background: var(--teal); color: #fff; border-bottom: 4px solid var(--gold); box-shadow: 0 4px 0 #0002; }
+.row + .row { margin-top: 2px; }
 .row { display: flex; align-items: center; gap: 6px; }
 .grow { flex: 1; min-width: 0; }
 .starbtn { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; background: none; color: #fff; padding: 0 4px; text-align: left; line-height: 1.45; }
@@ -19,14 +19,14 @@ svg text { font-family: inherit; }
 .fever { position: relative; width: 132px; overflow: hidden; border-radius: 4px; background: #0d3033; color: #fff; font-size: 14px; font-weight: 700; }
 .fever i { position: absolute; inset: 0 auto 0 0; background: #c9572b; } .fever span { position: relative; text-shadow: 0 1px 2px #000; }
 .fever.ready { background: var(--gold); color: #4a2500; } .fever.ready i { display: none; } .fever.ready span { text-shadow: none; }
-.stats { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+.stats { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; margin-top: 4px; }
 .stats div { background: var(--paper); color: var(--ink); padding: 2px 8px; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); white-space: nowrap; font-size: 14px; line-height: 1.6; }
 .stats b { font-size: 16px; font-variant-numeric: tabular-nums; } .neg { color: var(--bad); }
 
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; background: linear-gradient(#bfe3e4, #f5e7c8 75%); cursor: grab; }
 #stage.rain { background: linear-gradient(#8fb0b8, #c9d6d0 75%); } #stage.summer { background: linear-gradient(#8fd4e6, #fff0bd 75%); } #stage.school { background: linear-gradient(#cfe4cf, #ffe6bd 75%); }
 #scene { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
-.sign { font-size: 16px; font-weight: 700; fill: #fff; }
+.sign { font-size: 21px; font-weight: 700; fill: #fff; }
 .slot, .esc { cursor: pointer; outline: none; }
 .ring { fill: none; stroke: none; pointer-events: none; }
 .slot:focus-visible .ring { stroke: #1769d1; stroke-width: 5; }
@@ -35,18 +35,19 @@ svg text { font-family: inherit; }
 .slot.can .ring { stroke: #1b8a5a; stroke-width: 6; stroke-dasharray: 10 5; fill: #35c98022; }
 .slot.warn .ring { stroke: #c2332b; fill: #c2332b18; } .slot.combo .ring { stroke: #d98b00; fill: #ffc84544; }
 .slot.dim { opacity: .45; }
-.tip { font-size: 15px; font-weight: 800; fill: #fff; paint-order: stroke; stroke: var(--ink); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
-.float { font-size: 19px; font-weight: 800; fill: #17633f; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; pointer-events: none; animation: rise 1.3s ease-out both; }
-@keyframes rise { from { transform: translateY(14px); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-26px); opacity: 0; } }
+.tip { font-size: 21px; font-weight: 800; fill: #fff; paint-order: stroke; stroke: var(--ink); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.float { font-size: 17px; font-weight: 800; fill: #17633f; paint-order: stroke; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
+/* ภาพตามเลเวลร้าน */
+.lv-1 .lv2, .lv-1 .lv3, .lv-2 .lv3 { display: none; }
 #hint:not([hidden]) ~ #zoom { top: 76px; }
 #zoom { position: absolute; right: 8px; top: 10px; display: flex; gap: 6px; }
 #zoom button { background: var(--paper); border: 2px solid var(--teal); border-radius: 6px; font-size: 24px; line-height: 1; font-weight: 700; box-shadow: 0 3px 0 var(--teal); }
 #hint { position: absolute; left: 8px; right: 8px; top: 8px; display: flex; align-items: center; gap: 8px; background: var(--gold); padding: 6px 8px 6px 12px; border-radius: 4px; font-weight: 700; box-shadow: 0 3px 0 #a8721a; pointer-events: none; }
 #hint[hidden] { display: none; } #hint button { pointer-events: auto; background: var(--paper); border-radius: 4px; padding: 0 12px; font-weight: 700; margin-left: auto; flex: none; }
 
-#dock { z-index: 3; display: grid; grid-template-columns: 1fr 1fr 1fr 1.25fr; gap: 6px; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); background: var(--cream); border-top: 2px dashed #b79f78; }
+#dock { z-index: 3; display: grid; grid-template-columns: 1fr 1fr 1fr 1.25fr; gap: 6px; padding: 7px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--cream); border-top: 2px dashed #b79f78; }
 #dock button, .btn { position: relative; background: var(--paper); border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--line), 0 4px 0 #b79f78; font-weight: 700; line-height: 1.4; padding: 6px 4px; }
-#dock button { min-height: 54px; font-size: 15px; }
+#dock button { min-height: 52px; font-size: 15px; }
 #dock .go, .btn.main { background: var(--coral-d); color: #fff; box-shadow: 0 4px 0 #6d1f11; } #dock .go { font-size: 17px; }
 button:active:not(:disabled) { transform: translateY(2px); }
 #dock button:active, .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #7d6a48; }
@@ -59,7 +60,7 @@ dialog #toast { position: fixed; top: calc(12px + env(safe-area-inset-top)); bot
 #toast.on { opacity: 1; transform: none; }
 
 dialog { border: 0; padding: 0; color: inherit; background: var(--paper); width: min(100%, 440px); max-width: 440px; max-height: 86dvh; margin: auto auto 0; overflow: hidden; border-radius: 10px 10px 0 0; border-top: 8px solid var(--coral); }
-dialog[open] { display: flex; flex-direction: column; animation: up .18s ease-out; } dialog::backdrop { background: #10282acc; }
+dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #10282acc; }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } }
 dialog.center { margin: auto; width: calc(100% - 24px); max-width: 400px; border-radius: 4px; }
 .head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 16px; } h2 { margin: 0; flex: 1; font-size: 20px; line-height: 1.6; }
@@ -80,5 +81,35 @@ p { margin: 4px 0 10px; } h3 { margin: 16px 0 6px; font-size: 16px; line-height:
 input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); background: #fff; border-radius: 4px; padding: 8px 10px; font-size: 16px; } textarea { height: 92px; resize: none; font-size: 14px; word-break: break-all; }
 .logo { display: block; width: 100%; max-height: 190px; } label { font-weight: 700; }
 @media (max-height: 600px) { #dock button { min-height: 46px; } #dock { padding-top: 6px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } .float { display: none; } }
+/* ---------- การเคลื่อนไหว: ใช้แค่ transform กับ opacity และทำงานเฉพาะเครื่องที่ไม่ได้ตั้งลดการเคลื่อนไหว ----------
+   ตัวละครวาดในกรอบ 100x170 แล้วย่อ .38 ระยะในคีย์เฟรมจึงคูณ 1/.38 ให้ได้ระยะตามสเปกบนตึก (4px = 10.5, 1.5px = 4) */
+.slot .shop { transform: none !important; transition: none; } /* การยุบตอนแตะทำที่ .juice ที่เดียว */
+.act { transform-origin: 50px 170px; } /* กลางล่าง: เท้าติดพื้น */
+.glint { transform-origin: 0 0; } .fx-cloud { transform: translateX(var(--rest)); }
+@media (prefers-reduced-motion: no-preference) {
+  .act { animation: pm-sway calc(2.5s + var(--v) * 1s) cubic-bezier(.37, 0, .63, 1) calc(var(--d) - var(--now, 0s)) infinite; }
+  .m-hype .act { animation-name: pm-bounce; animation-duration: calc(1s + var(--v) * .33s); animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  .m-annoyed .act { animation-name: pm-shake; animation-duration: calc(1.55s + var(--v) * .3s); animation-timing-function: ease-in-out; }
+  .m-quiet .act { animation-name: pm-doze; animation-duration: calc(3.8s + var(--v) * 1s); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
+  .esc:not(.off) .fx-steps { animation: pm-steps 1.3s linear calc(0s - var(--now, 0s)) infinite; }
+  .fx-cloud { animation: pm-drift var(--t) linear calc(var(--d) - var(--now, 0s)) infinite; }
+  .fx-bus { animation: pm-pass 22s linear calc(-2s - var(--now, 0s)) infinite; }
+  .glint { animation: pm-glint 3.2s ease-in-out calc(0s - var(--now, 0s)) infinite; }
+  .slot .who { animation-delay: calc(var(--delay) - var(--now, 0s)); } /* ฉากร้านจริงใน motion.css เดินต่อจังหวะเดิมหลังวาดใหม่ */
+  .tap .juice { animation: pm-tap .19s ease-out both; }
+  .float { animation: pm-rise 1s ease-out calc(var(--i) * .05s) both; }
+  dialog[open] { animation: up .18s ease-out; }
+  #app:has(~ dialog[open]) :is(.act, .who, .waft, .neon, .zz, .fx-steps, .fx-cloud, .fx-bus, .glint) { animation-play-state: paused; } /* เปิดแผ่นอยู่ พักฉากหลังไว้ */
+}
+@keyframes pm-sway { 0%, 100% { transform: rotate(-2.5deg) scaleY(.97); } 50% { transform: rotate(2.5deg) scaleY(1); } }
+@keyframes pm-bounce { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-10.5px) scale(.96, 1.06); } }
+@keyframes pm-shake { 0%, 22.6%, 100% { transform: translateX(0); } 4%, 13% { transform: translateX(-4px); } 8.5%, 18% { transform: translateX(4px); } }
+@keyframes pm-doze { 0%, 100% { transform: rotate(0) scaleY(1); } 50% { transform: rotate(1.5deg) scaleY(.96); } }
+@keyframes pm-steps { to { transform: translate(5px, -7px); } }
+@keyframes pm-drift { from { transform: translateX(0); } to { transform: translateX(var(--go)); } }
+@keyframes pm-pass { 0% { transform: translateX(0); } 38%, 100% { transform: translateX(var(--go)); } }
+@keyframes pm-glint { 0%, 100% { transform: rotate(-14deg) scale(1); opacity: 1; } 50% { transform: rotate(14deg) scale(.82); opacity: .65; } }
+@keyframes pm-tap { 0% { transform: scale(1); } 40% { transform: scale(.97); } 75% { transform: scale(1.012); } 100% { transform: scale(1); } }
+@keyframes pm-rise { 0% { transform: translateY(0); opacity: 0; } 15%, 60% { opacity: 1; } 100% { transform: translateY(-18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .float, .fx-bus { display: none; } }
 #hud, #dock, dialog { background-image: var(--grain); }

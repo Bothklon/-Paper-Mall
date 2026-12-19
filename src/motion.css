@@ -1,0 +1,48 @@
+/* แอนิเมชัน v0.2: ขยับเฉพาะ transform กับ opacity */
+.shopsign { font-size: 20.3px; font-weight: 800; fill: #fff; }
+.shop[data-lv="1"] :is(.lv2, .lv3), .shop[data-lv="2"] :is(.lv1, .lv3), .shop[data-lv="3"] .lv1 { display: none; }
+
+/* ตัวละคร: จุด 0,0 ของ .who คือกึ่งกลางเท้า = bottom center โดยของที่ถืออยู่ไม่ดึงจุดหมุนให้เบี้ยว */
+.who { transform-origin: 0 0; animation: sway calc(2.5s + var(--vary)) cubic-bezier(.37, 0, .63, 1) var(--delay) infinite; }
+.bounce .who { animation: bounce calc(1s + var(--vary) / 3) cubic-bezier(.34, 1.56, .64, 1) var(--delay) infinite; }
+.annoyed .who { animation: shiver 1.55s ease-in-out var(--delay) infinite; }
+.quiet .who { animation: doze 4s cubic-bezier(.45, 0, .55, 1) var(--delay) infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-2.5deg) scaleY(1); } 50% { transform: rotate(2.5deg) scaleY(.97); } }
+@keyframes bounce { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 50% { transform: translateY(calc(-4 * var(--u))) scale(.96, 1.06); } }
+/* สั่น .35 วิ (22.6%) แล้วพัก 1.2 วิ */
+@keyframes shiver { 0%, 11.3%, 22.6%, 100% { transform: translateX(0); } 5.6% { transform: translateX(calc(-1.5 * var(--u))); } 17% { transform: translateX(calc(1.5 * var(--u))); } }
+@keyframes doze { 0%, 100% { transform: rotate(0) scaleY(1); } 50% { transform: rotate(3deg) scaleY(.96); } }
+
+.waft { opacity: .8; animation: waft 2.7s linear var(--delay) infinite; }
+@keyframes waft { 0% { transform: translateY(4px); opacity: 0; } 30% { opacity: .8; } 100% { transform: translate(2px, -9px); opacity: 0; } }
+.neon { animation: neon 3.2s steps(1) infinite; }
+@keyframes neon { 0%, 100% { opacity: 1; } 92% { opacity: .55; } 95% { opacity: 1; } }
+.zz { animation: zz 4s ease-in-out infinite; }
+@keyframes zz { 0%, 100% { opacity: .5; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-2px); } }
+
+.escalator.ok .steps { animation: steps 1.6s linear infinite; }
+.escalator.down .steps { animation-direction: reverse; }
+@keyframes steps { to { transform: translate(8px, -10px); } }
+.brokensign { transform: rotate(-8deg); }
+.cloud { opacity: .8; animation: cloud var(--dur, 48s) linear var(--delay, 0s) infinite alternate; }
+@keyframes cloud { from { transform: translateX(-60px); } to { transform: translateX(90px); } }
+.bus { transform: translateX(-120px); animation: bus 18s linear infinite; }
+@keyframes bus { 0%, 45% { transform: translateX(-120px); } 100% { transform: translateX(900px); } }
+.combostar { animation: star 2.4s ease-in-out infinite; }
+@keyframes star { 0%, 100% { transform: rotate(-12deg) scale(.94); } 50% { transform: rotate(12deg) scale(1.08); } }
+
+.shop { transform-box: fill-box; transform-origin: center; transition: transform .22s cubic-bezier(.34, 1.56, .64, 1); }
+.slot:active .shop, .slot.tap .shop { transform: scale(.97); transition-duration: .07s; }
+.salefloat { pointer-events: none; animation: sale 1.1s ease-out both; }
+.saletext { font-size: 19px; font-weight: 800; fill: #17633f; stroke: #fff; stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; }
+@keyframes sale { 0% { transform: translateY(0); opacity: 1; } 55% { opacity: 1; } 100% { transform: translateY(-18px); opacity: 0; } }
+
+/* ลากหรือซูมอยู่: ใส่ .moving ที่ #stage เพื่อพักภาพเคลื่อนไหว */
+#stage.moving * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .who, .waft, .neon, .zz, .steps, .cloud, .bus, .combostar, .salefloat { animation: none !important; }
+  .bus { transform: translateX(150px); }
+  .shop { transition: none; } .slot:active .shop, .slot.tap .shop { transform: none; }
+}
+/* กรอบ Fever อยู่ใต้ป้าย ไม่ทับสระบนและวรรณยุกต์ */
+.slot.hot:not(.can, .warn, .combo, :focus-visible) .ring { y: 30px; height: 70px; stroke-width: 3; }

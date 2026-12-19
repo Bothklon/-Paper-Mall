@@ -83,10 +83,36 @@ try {
   const mid = E.newGame({ seed: 4, name: 'ห้างทดลอง' }); Object.assign(mid, { turn: 14, star: 2, rating: 62, cash: 42000, fever: 100, shops: [['books', 'F1', 0], ['cafe', 'F1', 1], ['bakery', 'F1', 2], ['bbq', 'F2', 0], ['clothes', 'F2', 1], ['arcade', 'F2', 2]].map(([i, floor, slot], n) => ({ uid: n + 1, id: i, floor, slot, level: 1 + n % 3, bad: 0, age: 1, earned: 0, last: 0 })) });
   for (const [w, h] of [[360, 640], [390, 660], [390, 844], [1280, 800]]) for (const [n, sv] of [['mid', mid], ['big', big]]) {
     await size(w, h); await open(sv); await click('[data-act=continue]'); await audit(`${n} ${w}x${h}`); await shot(`10-${n}-${w}x${h}`);
-    check(await ev('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return r.height/innerHeight>.5})()'), `พื้นที่ตึกน้อยไป ${w}x${h}`);
+    check(await ev('(()=>{const r=document.querySelector("#stage").getBoundingClientRect();return r.height/innerHeight>=.64})()'), `พื้นที่ตึกไม่ถึง 65% ${w}x${h}`);
+    const look = await ev(`(()=>{const q=n=>[...document.querySelectorAll('.slot')].find(e=>n===2?e.querySelector('.ring').getAttribute('width')>200:e.querySelector('.ring').getAttribute('width')<200),r=n=>{const e=q(n);if(!e)return null;const b=e.querySelector('.ring').getBBox();return(b.width+6)/(b.height+8)};
+      const k=document.querySelector('#world').getCTM().a,sign=Math.min(...[...document.querySelectorAll('.sign,.shopsign')].map(e=>parseFloat(getComputedStyle(e).fontSize)*k));return{one:r(1),two:r(2),sign,run:document.getAnimations().length}})()`);
+    check(look.one >= 1.4 && look.one <= 1.5, `สัดส่วนล็อก ${look.one}`); if (look.two) check(look.two > 2.8 && look.two < 3, `สัดส่วนร้าน 2 ล็อก ${look.two}`);
+    check(look.sign >= 12, `ป้ายร้านเล็ก ${look.sign.toFixed(1)}px ${n} ${w}`); check(look.run === 0, `ยังขยับตอนลดการเคลื่อนไหว ${look.run}`);
   }
   await size(360, 640); await open(mid); await click('[data-act=continue]'); await click('[data-act=fever]'); check(await ev('!!document.querySelector(".hot")'), 'Fever ไม่ติด'); await shot('11-fever');
   for (const a of ['tray', 'build', 'plaza', 'album']) { await click(`[data-act=${a}]`); await audit(`${a} 360`); await click('[data-act=close]'); }
+  // การเคลื่อนไหว: ใช้แค่ transform/opacity ครบทุกอารมณ์ จังหวะไม่พร้อมกัน และแตะร้านแล้วเด้งก่อนเปิดแผ่น
+  await motion('no-preference'); await size(390, 844); const moods = structuredClone(mid); moods.star = 1; for (const f in moods.escalators) moods.escalators[f] = 'ok'; moods.shops = [['books', 'F1', 0], ['cafe', 'F1', 1], ['bakery', 'F1', 2], ['bbq', 'F2', 0], ['clothes', 'F2', 1]].map(([i, floor, slot], n) => ({ uid: n + 1, id: i, floor, slot, level: 1 + n % 3, bad: 0, age: 1, earned: 0, last: 0 }));
+  await open(moods); await click('[data-act=continue]');
+  const mo = await ev(`(()=>{const a=document.getAnimations(),p=new Set();a.forEach(x=>x.effect.getKeyframes().forEach(k=>Object.keys(k).forEach(n=>p.add(n))));['offset','computedOffset','easing','composite'].forEach(n=>p.delete(n));const act=a.filter(x=>x.effect.target.matches('.act,.who'));return{props:[...p],names:[...new Set(a.map(x=>x.animationName))],act:act.length,beats:new Set(act.map(x=>getComputedStyle(x.effect.target).animationDuration+x.effect.getComputedTiming().delay)).size}})()`);
+  check(mo.props.every(p => ['transform', 'opacity'].includes(p)), `แอนิเมชันใช้ ${mo.props}`); check(mo.act > 4 && mo.beats === mo.act, 'ตัวละครขยับพร้อมกัน');
+  for (const n of ['pm-bounce', 'shiver', 'pm-steps', 'pm-drift', 'pm-pass', 'pm-glint']) check(mo.names.includes(n), `ไม่พบแอนิเมชัน ${n} (มี ${mo.names})`);
+  await shot('14-motion'); await click('.slot[data-uid]'); check(await ev('!!document.querySelector(".tap")&&!document.querySelector("dialog").open'), 'แตะร้านแล้วไม่เด้ง'); await until('document.querySelector("dialog").open'); await click('[data-act=close]');
+  await click('[data-act=end]'); await until('document.querySelector(".float")'); await sleep(300); await shot('15-sales'); check(await ev('document.querySelectorAll(".float").length<=5'), 'ยอดขายลอยเกิน 5 ร้าน'); await until('document.querySelector("dialog").open||document.querySelector("#toast.on")');
+  // ร้านต้นแบบ 3 ร้าน ครบ 3 เลเวล บนจอ 360 และ 390
+  const gold = structuredClone(moods); gold.shops = ['cafe', 'bbq', 'clothes'].flatMap((i, a) => ['F1', 'F2', 'F3'].map((floor, l) => ({ uid: a * 3 + l + 1, id: i, floor, slot: a, level: l + 1, bad: 0, age: 1, earned: 0, last: 0 }))); gold.floors.F3 = 1; gold.star = 3; gold.rating = 90;
+  await motion('reduce'); for (const w of [360, 390]) { await size(w, 780); await open(gold); await click('[data-act=continue]'); check(await ev('document.querySelectorAll(".shop").length') === 9, 'ฉากร้านต้นแบบไม่ครบ'); await audit(`ต้นแบบ ${w}`); await shot(`16-gold-${w}`); }
+  // โลโก้เลเวล 3 ดาวคอมโบ ป้ายเตือน และโคมไฟต้องไม่ทับกัน ทั้งตอนมีและไม่มีป้ายเตือน
+  const full = structuredClone(gold); full.shops = [['books', 'cafe', 'bakery'], ['bbq', 'boba', 'dessert'], ['clothes', 'shoes', 'nails']].flatMap((row, l) => row.map((i, slot) => ({ uid: l * 3 + slot + 1, id: i, floor: 'F' + (l + 1), slot, level: 3, bad: 0, age: 1, earned: 0, last: 0 })));
+  for (const bad of [0, 3]) {
+    full.shops.forEach(x => { x.bad = bad; }); await size(390, 780); await open(full); await click('[data-act=continue]'); await shot(`17-marks-${bad}`);
+    const m = await ev(`(()=>{const hit=(a,b)=>{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return p.width&&q.width&&Math.min(p.right,q.right)-Math.max(p.left,q.left)>.5&&Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top)>.5};let pairs=0,stars=0;const o=[];for(const c of document.querySelectorAll('.slot')){const e=[...c.querySelectorAll('.neonlogo,.mark,.lamp')];stars+=c.querySelectorAll('.glint').length*c.querySelectorAll('.neonlogo').length;e.forEach((a,i)=>e.slice(i+1).forEach(b=>{pairs++;if(hit(a,b))o.push(c.getAttribute('aria-label')+' '+a.getAttribute('class')+'/'+b.getAttribute('class'))}))}return{o,stars,pairs}})()`);
+    check(m.stars >= 3, `ร้านจริงติดคอมโบแค่ ${m.stars}`); m.o.forEach(t => check(false, `เครื่องหมายทับกัน ${t}`));
+  }
+  await motion('no-preference'); for (const event of [null, 'foodfair', 'bookfair']) {
+    await open({ ...full, event }); await click('[data-act=continue]');
+    const b = await ev(`(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),a=document.querySelector('.fx-bus').getAnimations()[0];a.pause();a.currentTime=a.effect.getComputedTiming().delay+3600;return r('.fx-bus').top-r('.plaza').bottom})()`); check(b >= 0, `รถเมล์ทับป้ายลาน ${b}`); await shot(`18-bus-${event || 'plain'}`);
+  }
   // สิ้นปีและฉากจบ
   const last = structuredClone(big); last.turn = 72; last.endless = false; await open(last); await click('[data-act=continue]'); await click('[data-act=end]');
   for (let i = 0; i < 5 && !await ev('!!document.querySelector("[data-act=newPlus]")'); i++) { await until('document.querySelector("dialog[open] .acts button")'); if (await ev('!!document.querySelector(".me")')) { await shot('12-year'); await audit('สิ้นปี'); } if (await ev('!!document.querySelector("dialog .acts [data-act=close]")')) await click('dialog .acts [data-act=close]'); await sleep(60); }
