@@ -1,8 +1,11 @@
+// © 2026 Bothklon · All Rights Reserved · ห้ามคัดลอกหรือนำงานภาพไปใช้โดยไม่ได้รับอนุญาต (ดู LICENSE)
+// ต้นฉบับ: https://bothklon.github.io/-Paper-Mall/
 // ภาพ SVG ทั้งหมดวาดด้วยโค้ด ตัวละครใช้สัดส่วนและเส้นหมึกฐาน V4 (กรอบ 100x170)
 // ภาพร้านจริงอยู่ที่ shop-scenes.js ร้านที่ยังไม่มีฉากจะใช้ภาพชั่วคราวจาก draft()
 import { hasScene, shopScene } from './shop-scenes.js';
 import { traffic, parade } from './vehicles.js';
 const INK = '#231A14', CREAM = '#FFFDF7';
+const MARK = '<!-- © Bothklon / Paper-Mall -->'; // ลายน้ำ ไม่มีผลต่อภาพ
 const SKIN = [['#f0cbaa', '#deb998'], ['#e0ad83', '#c9946b'], ['#c98f66', '#ad7550']];
 const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const brow = d => line(d, INK, 2.2) + line(d, '#5A463A', .9);
@@ -112,7 +115,7 @@ export function person(p, mood = 'main') {
   <path d="${armR}" fill="${p.top}"/><path d="${armR}" fill="${INK}" opacity=".16"/>${PROP[p.prop] || ''}<circle ${p.up ? 'cx="86" cy="66" r="7"' : 'cx="76" cy="122" r="6"'} fill="${skin}"/>
   <path d="${HEAD}" fill="${skin}"/><path d="M62 14q10 6 10 20l2 12q-2 16-13 22 5-20 1-54z" fill="${dark}" opacity=".5"/><path d="${FRONT[p.hair || 'short']}" fill="${hc}"/>${over.map(a => ACC[a]).join('')}${face(mood, dark)}${p.glasses ? GLASSES : ''}`;
 }
-export const bust = (p, mood = 'main') => `<svg class="bust" viewBox="10 -12 80 92" aria-hidden="true">${person(p, mood)}</svg>`;
+export const bust = (p, mood = 'main') => `<svg class="bust" viewBox="10 -12 80 92" aria-hidden="true">${MARK}${person(p, mood)}</svg>`;
 
 export const OWNERS = {
   boba: { hair: 'fringe', back: 'tails', hc: '#5a3a2a', top: '#f3a9bb', legs: '#6c7fa8', acc: ['apron'], prop: 'cup' },
@@ -286,7 +289,7 @@ export function world(E, s) {
   const y = {}; up.forEach((f, i) => { y[f] = DIM.roof + i * DIM.floor; }); down.forEach((f, i) => { y[f] = streetY + DIM.street + i * DIM.floor; });
   // ตึก 3 ชั้นขึ้นไปที่ไม่มีใต้ดิน พื้นที่ดินเหลือน้อย ต้องนับถนนทั้งเส้นไว้ในฉาก ล้อรถจึงไม่ตกขอบจอ
   const H = streetY + (down.length ? DIM.street + down.length * DIM.floor + 4 : up.length > 2 ? 118 : DIM.street);
-  let o = `<defs><clipPath id="ramp"><path d="M14 103L45 59l9 0v8h-6L24 103z"/></clipPath></defs><g class="far">${[-560, -430, -330, -210, -90, 40, 170, 300, 420, 540, 690, 820].map((x, i) => `<rect x="${x}" y="${streetY - 330 - (i * 97) % 230}" width="${84 + i % 3 * 18}" height="620" fill="${i % 2 ? '#a9cfd0' : '#b9dad6'}"/>`).join('')}${[430, 560, 330, 690, 500].map((u, i) => `<g transform="translate(-240,${streetY - u})"><g class="fx-cloud" style="--go:${W + 480}px;--t:${[46, 58, 52, 41, 60][i]}s;--d:${[-9, -31, -38, -20, -52][i]}s;--rest:${Math.round((W + 480) * [.2, .53, .73, .49, .87][i])}px"><path d="M0 0q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7" opacity=".85"/></g></g>`).join('')}</g>`;
+  let o = `${MARK}<defs><clipPath id="ramp"><path d="M14 103L45 59l9 0v8h-6L24 103z"/></clipPath></defs><g class="far">${[-560, -430, -330, -210, -90, 40, 170, 300, 420, 540, 690, 820].map((x, i) => `<rect x="${x}" y="${streetY - 330 - (i * 97) % 230}" width="${84 + i % 3 * 18}" height="620" fill="${i % 2 ? '#a9cfd0' : '#b9dad6'}"/>`).join('')}${[430, 560, 330, 690, 500].map((u, i) => `<g transform="translate(-240,${streetY - u})"><g class="fx-cloud" style="--go:${W + 480}px;--t:${[46, 58, 52, 41, 60][i]}s;--d:${[-9, -31, -38, -20, -52][i]}s;--rest:${Math.round((W + 480) * [.2, .53, .73, .49, .87][i])}px"><path d="M0 0q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7" opacity=".85"/></g></g>`).join('')}</g>`;
   if (E.has(s, 'condo')) o += `<g transform="translate(${W + 10},${streetY - 250})"><path d="M0 0h80v250H0z" fill="#e9b596"/>${Array.from({ length: 18 }, (_, i) => `<rect x="${10 + i % 3 * 22}" y="${14 + Math.floor(i / 3) * 34}" width="14" height="20" fill="#7fb4ba"/>`).join('')}</g>`;
   if (E.has(s, 'office')) o += `<g transform="translate(-96,${streetY - 290})"><path d="M0 0h88v290H0z" fill="#7fa3bd"/>${Array.from({ length: 8 }, (_, i) => `<path d="M8 ${16 + i * 32}h72v14H8z" fill="#d9eef0"/>`).join('')}</g>`;
   o += `<rect x="-3000" y="${streetY}" width="6000" height="4000" fill="#a98563"/>`;

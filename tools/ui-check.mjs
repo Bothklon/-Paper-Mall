@@ -11,7 +11,7 @@ const out = process.argv[2]; if (out) mkdirSync(out, { recursive: true });
 const exe = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
 if (!exe) { console.error('ไม่พบเบราว์เซอร์ ตั้ง BROWSER_PATH ก่อน'); process.exit(2); }
 const web = await serve(), prof = mkdtempSync(join(tmpdir(), 'mall-')), sleep = ms => new Promise(r => setTimeout(r, ms)), errors = [], fails = [];
-const proc = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const proc = spawn(exe, ['--headless=new', '--edge-skip-compat-layer-relaunch', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run', '--host-resolver-rules=MAP copy-mall.test 127.0.0.1', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const check = (ok, what) => { if (!ok) fails.push(what); };
 let ws, snap;
 try {
@@ -173,6 +173,16 @@ try {
   await open({ ...fresh1() }); await setMeta({ high: 1, combos: [xss], discoveredShops: [xss, '__proto__', 'cinema', 'cinema', null] }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]');
   check((await body('[data-tab=shops]')).includes('11/27'), `ทำเนียบถาวรนับผิด ${await body('[data-tab=shops]')}`); check(await ev('!window.__pwned&&!document.querySelector("dialog img")&&!document.querySelector("[data-act=invite]")'), 'ทำเนียบถาวรหลุดหรือ 1 ดาวเชิญได้'); await audit('ทำเนียบ 1 ดาว'); await shot('33-star1');
   await setMeta({ discoveredShops: E.data.shops.map(d => d.id) }); await open(); await click('[data-act=continue]'); await click('[data-act=album]'); await click('[data-tab=shops]'); check((await body('dialog')).includes('ครบ 27 ร้าน'), 'เก็บครบแล้วไม่บอก'); await audit('ทำเนียบครบ'); await inside('ครบ'); await shot('34-complete');
+  // เครดิตผู้สร้าง และแถบเตือนเมื่อเกมอยู่ผิดเว็บ (โดเมนจำลองชี้กลับเครื่องนี้)
+  const creditOk = n => ev('(()=>{const c=document.querySelector("dialog .credit"),b=document.querySelector("dialog .body"),r=c.getBoundingClientRect(),q=b.getBoundingClientRect();c.scrollIntoView({block:"end"});return c.textContent.includes("© Bothklon")&&c.scrollWidth<=c.clientWidth&&r.left>=q.left&&r.right<=q.right})()').then(ok => check(ok, `เครดิตล้น ${n}`));
+  const gap = n => ev('(()=>{const b=document.querySelector("#notice").getBoundingClientRect(),d=document.querySelector("dialog"),t=(d.open?d:document.querySelector("#app")).getBoundingClientRect(),a=document.querySelector("#notice a"),r=a.getBoundingClientRect();return b.top===0&&b.width===innerWidth&&t.top>=b.bottom-1&&t.bottom<=innerHeight+1&&a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))&&r.height>=44&&a.href==="https://bothklon.github.io/-Paper-Mall/"&&!document.querySelector("#notice button")})()').then(ok => check(ok, `แถบเตือนบังหรือกดไม่ได้ ${n}`));
+  for (const [w, h] of [[360, 640], [390, 844]]) for (const bad of [false, true]) {
+    const n = `${w}x${h}${bad ? ' เว็บอื่น' : ''}`, f = `${w}x${h}${bad ? '-copy' : ''}`; await size(w, h); for (let i = 0; i < 2; i++) { await ev('window.__old=1'); await send('Page.navigate', { url: bad ? web.url.replace('127.0.0.1', 'copy-mall.test') : web.url }); await until('!window.__old&&document.documentElement.dataset.ready==="1"'); if (!i) await ev('localStorage.clear()'); } // รอบแรกล้างเซฟของโดเมนนั้น
+    check(await ev('!!document.querySelector("#notice")') === bad, `แถบเตือนขึ้นผิดเว็บ ${n}`); await shot(`35-title-${f}`); await audit(`หน้าแรก ${n}`); await creditOk(n); if (bad) await gap(`หน้าแรก ${n}`);
+    await click('[data-act=start]'); if (bad) { await gap(`ในเกม ${n}`); await shot(`36-play-${f}`); }
+    await click('[data-act=settings]'); await audit(`ตั้งค่า ${n}`); await creditOk(`ตั้งค่า ${n}`); if (bad) { await sleep(250); await gap(`ตั้งค่า ${n}`); } await shot(`37-settings-${f}`); await click('[data-act=close]'); if (bad) await gap(`ปิดแผ่น ${n}`);
+  }
+  await ev('window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.documentElement.dataset.ready==="1"');
   // เซฟพังต้องยังเปิดเกมได้
   await ev('localStorage.setItem("paper-mall.save.v1","{พัง");window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.querySelector("[data-act=start]")'); check(await ev('!!localStorage.getItem("paper-mall.save.v1.broken")'), 'ไม่สำรองเซฟที่พัง');
 } catch (e) { fails.push(e.message); await snap?.('99-fail').catch(() => {}); } finally {

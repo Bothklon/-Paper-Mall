@@ -2,6 +2,7 @@
 import { createEngine, calendar, dateText, SEASONS, STAR_NAMES, GROUPS, MAIN_TURNS } from './engine.js';
 import { world, bust, shopIcon, star, OWNERS, REGULARS, CAT, DIM, person } from './art.js';
 import { createAudio } from './audio.js';
+import { CREDIT, unofficialNotice } from './official.js';
 
 const KEY = 'paper-mall.save.v1', META = 'paper-mall.meta.v1', ZOOM = 'paper-mall.zoom';
 const $ = q => document.querySelector(q);
@@ -12,6 +13,7 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
 };
+const notice = unofficialNotice();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const audio = createAudio();
@@ -266,13 +268,13 @@ function settingsSheet() {
   sheet('ตั้งค่า', `<h3>วิธีเล่นสั้นๆ</h3><p>ต้นเดือนรับร้านและจองกิจกรรม ปลายเดือนเก็บค่าเช่าแล้วจ่ายบิล วางร้านให้ติดคอมโบ เลี่ยงกลิ่นกับเสียงกวน ปั้นให้ถึง 3 ดาวใน 3 ปี</p>
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.6.0</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.6.1</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
 }
 function titleSheet(old) {
-  sheet('กู้ชีพห้างเก่าใกล้ร้าง', `${logo()}<p>มีเวลา 3 ปี ปั้นให้ถึง 3 ดาว ก่อนธนาคารจะมาชวนคุย</p>${old ? `<button class="btn main" style="width:100%;margin-bottom:14px" data-act="continue">เล่นต่อ · ${dateText(old.turn)}</button>` : ''}<label for="mall">ชื่อห้าง</label><input id="mall" maxlength="24" value="ห้างเก่าหน้าปากซอย" autocomplete="off"><div class="acts"><button class="btn ${old ? '' : 'main'} wide" data-act="${old ? 'restartAsk' : 'start'}">${old ? 'เริ่มห้างใหม่' : 'รับช่วงกิจการ'}</button></div>`, { center: true, lock: true });
+  sheet('กู้ชีพห้างเก่าใกล้ร้าง', `${logo()}<p>มีเวลา 3 ปี ปั้นให้ถึง 3 ดาว ก่อนธนาคารจะมาชวนคุย</p>${old ? `<button class="btn main" style="width:100%;margin-bottom:14px" data-act="continue">เล่นต่อ · ${dateText(old.turn)}</button>` : ''}<label for="mall">ชื่อห้าง</label><input id="mall" maxlength="24" value="ห้างเก่าหน้าปากซอย" autocomplete="off"><div class="acts"><button class="btn ${old ? '' : 'main'} wide" data-act="${old ? 'restartAsk' : 'start'}">${old ? 'เริ่มห้างใหม่' : 'รับช่วงกิจการ'}</button></div>${CREDIT}`, { center: true, lock: true });
 }
 
 // ---------- เปิดห้างและคิวป๊อปอัป ----------
@@ -385,8 +387,8 @@ document.addEventListener('keydown', e => {
   else if (!typing && !dlg.open && e.code === 'KeyZ' && !e.ctrlKey && !e.metaKey) zoomTo(view.r > 1.05 ? 1 : 1.8);
   else if (e.key === 'Escape' && placing) ACT.cancelPlace();
 });
-// toast ต้องลอยเหนือ dialog ที่เปิดแบบ modal จึงย้ายเข้าไปอยู่ข้างในตอนเปิด
-new MutationObserver(() => { const home = dlg.open ? dlg : $('#app'); for (const el of [toastEl, brandEl]) if (el.parentNode !== home) home.append(el); }).observe(dlg, { attributes: true, attributeFilter: ['open'], childList: true });
+// toast และแถบเตือนต้องลอยเหนือ dialog ที่เปิดแบบ modal จึงย้ายเข้าไปอยู่ข้างในตอนเปิด
+new MutationObserver(() => { const home = dlg.open ? dlg : $('#app'); for (const el of [toastEl, brandEl]) if (el.parentNode !== home) home.append(el); if (notice && notice.parentNode !== (dlg.open ? dlg : document.body)) (dlg.open ? dlg : document.body).append(notice); }).observe(dlg, { attributes: true, attributeFilter: ['open'], childList: true });
 
 const old = loadSave();
 s = old || E.newGame();

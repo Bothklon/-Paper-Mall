@@ -6,7 +6,7 @@ button, input, textarea { font: inherit; color: inherit; }
 button { min-height: 44px; min-width: 44px; border: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #1769d1; outline-offset: 2px; }
 svg text { font-family: inherit; }
-#app { position: relative; display: flex; flex-direction: column; height: 100dvh; width: 100%; max-width: max(390px, 56.25dvh); margin: auto; background: #cfe9e6; overflow: hidden; box-shadow: 0 0 0 6px #0002; }
+#app { position: relative; display: flex; flex-direction: column; height: calc(100dvh - var(--notice, 0px)); width: 100%; max-width: max(390px, 56.25dvh); margin: var(--notice, 0px) auto 0; background: #cfe9e6; overflow: hidden; box-shadow: 0 0 0 6px #0002; }
 
 #hud { position: relative; z-index: 3; padding: calc(4px + env(safe-area-inset-top)) 8px 6px; background: var(--teal); color: #fff; border-bottom: 4px solid var(--gold); box-shadow: 0 4px 0 #0002; }
 .row + .row { margin-top: 2px; }
@@ -56,13 +56,17 @@ button:active:not(:disabled) { transform: translateY(2px); }
 .btn.danger { color: var(--bad); }
 
 #toast { position: absolute; z-index: 5; left: 12px; right: 12px; bottom: calc(88px + env(safe-area-inset-bottom)); padding: 8px 14px; background: var(--ink); color: #fff; text-align: center; font-weight: 600; border-radius: 4px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
-dialog #toast { position: fixed; top: calc(12px + env(safe-area-inset-top)); bottom: auto; max-width: 420px; margin: auto; }
+dialog #toast { position: fixed; top: calc(12px + var(--notice, 0px) + env(safe-area-inset-top)); bottom: auto; max-width: 420px; margin: auto; }
 #toast.on, #brand-toast.on { opacity: 1; transform: none; }
 /* ปลดล็อกแบรนด์: ริบบิ้นเขียวด้านบน ใต้แถบ toast ในแผ่นป๊อปอัป จะได้ไม่ทับกัน */
-#brand-toast { position: fixed; z-index: 6; left: 12px; right: 12px; top: calc(150px + env(safe-area-inset-top)); max-width: 420px; margin: auto; padding: 8px 14px; background: var(--ok); color: #fff; text-align: center; font-weight: 700; border-radius: 4px; box-shadow: 0 4px 0 #123f2a; opacity: 0; transform: translateY(-8px); transition: .2s; pointer-events: none; }
-dialog #brand-toast { top: calc(80px + env(safe-area-inset-top)); }
+#brand-toast { position: fixed; z-index: 6; left: 12px; right: 12px; top: calc(150px + var(--notice, 0px) + env(safe-area-inset-top)); max-width: 420px; margin: auto; padding: 8px 14px; background: var(--ok); color: #fff; text-align: center; font-weight: 700; border-radius: 4px; box-shadow: 0 4px 0 #123f2a; opacity: 0; transform: translateY(-8px); transition: .2s; pointer-events: none; }
+dialog #brand-toast { top: calc(80px + var(--notice, 0px) + env(safe-area-inset-top)); }
 
-dialog { border: 0; padding: 0; color: inherit; background: var(--paper); width: min(100%, 440px); max-width: 440px; max-height: 86dvh; margin: auto auto 0; overflow: hidden; border-radius: 10px 10px 0 0; border-top: 8px solid var(--coral); }
+dialog { border: 0; padding: 0; color: inherit; background: var(--paper); width: min(100%, 440px); max-width: 440px; max-height: calc((100dvh - var(--notice, 0px)) * .86); top: var(--notice, 0px); margin: auto auto 0; overflow: hidden; border-radius: 10px 10px 0 0; border-top: 8px solid var(--coral); }
+/* แถบเตือนเว็บไม่ทางการ: ติดขอบบน ปิดไม่ได้ ดันหน้าเกมลงแทนการบังปุ่ม */
+#notice { position: fixed; z-index: 9; inset: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; background: var(--gold); color: #4a2500; font-size: 14px; font-weight: 600; line-height: 1.5; border-bottom: 3px solid #a8721a; }
+#notice span { max-width: 560px; min-width: 0; } #notice a { flex: none; display: grid; place-items: center; min-height: 44px; padding: 0 12px; background: var(--coral-d); color: #fff; border-radius: 4px; font-weight: 700; text-decoration: none; }
+.credit { margin: 16px 0 0; color: #66563f; font-size: 14px; text-align: center; } .credit span { display: inline-block; white-space: nowrap; }
 dialog[open] { display: flex; flex-direction: column; } dialog::backdrop { background: #10282acc; }
 @keyframes up { from { transform: translateY(30px); opacity: 0; } }
 dialog.center { margin: auto; width: calc(100% - 24px); max-width: 400px; border-radius: 4px; }
