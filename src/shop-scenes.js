@@ -1,40 +1,21 @@
 // ฉากร้าน v0.2 (Gold Standard) กรอบ 148x102 = 1.45:1 ลำดับวาด: ผนัง > เจ้าของ+เคาน์เตอร์ > ลูกค้า+กรอบหน้าร้าน
 // ทุกเลเวลอยู่ในฉากเดียว ซ่อน/แสดงด้วย data-lv ใน motion.css (.lv1 = เฉพาะเลเวล 1, .lv2 = 2 ขึ้นไป, .lv3 = 3)
 import { person, OWNERS } from './art.js';
+import { INK, GOLD, CREAM, f, k, l, sh, at, g, times, room, plant, spot, glass, sign, awning, posts, smoke, neon, badge } from './scene-kit.js';
+import food from './scenes-food.js';
+import fashion from './scenes-fashion.js';
+import fun from './scenes-fun.js';
+import know from './scenes-know.js';
 
 export const CELL = { w: 148, h: 102 };
-const INK = '#231A14', GOLD = '#e8b84a', CREAM = '#FFFDF7';
-const f = (d, c, x = '') => `<path d="${d}" fill="${c}" ${x}/>`;                         // แผ่นสี
-const k = (d, c, w = 1.3) => `<path d="${d}" fill="${c}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>`; // แผ่นสี + เส้นหมึก
-const l = (d, c = INK, w = 1.3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const sh = (d, o = .18) => `<path d="${d}" fill="${INK}" opacity="${o}"/>`;                // เงาตัดคม
-const at = (x, y, s, body) => `<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`;
-const g = (c, body) => `<g class="${c}">${body}</g>`;
-const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-
 // ตัวละคร: จุด 0,0 ของกลุ่ม .who อยู่กึ่งกลางเท้า จึงโยกจากพื้นเสมอ
 const who = (look, mood, x, y, s, seed, cls) => {
   const delay = -(.2 + seed * .77 % 2.3).toFixed(2), vary = ((seed * .37 % .6) - .3).toFixed(2);
   return `<g transform="translate(${x} ${y}) scale(${s})"><g class="who ${cls}" style="--delay:${delay}s;--vary:${vary}s;--u:${(1.3 / s).toFixed(2)}px"><g transform="translate(-50 -170)">${person(look, mood)}</g></g></g>`;
 };
-const room = (wall, low, floor, seam) => f('M2 3h144v85H2z', wall) + f('M2 68h144v20H2z', low) + f('M2 86h144v14H2z', floor) + l('M2 86h144', INK, 1)
-  + l('M20 87L10 100M56 87l-5 13M92 87l3 13M128 87l9 13', seam, 1) + sh('M2 28L10 34V82L2 90zM146 28l-8 6v48l8 8z', .14) + sh('M2 28h144v6H2z', .16);
-const plant = (x, y) => at(x, y, 1, f('M0-8Q-9-12-7-20 0-18 0-8 0-21 7-22 9-13 0-8z', '#5f9a6b') + l('M0-8v-9', '#2f6a4a', 1) + k('M-5-8H5L3.500 0h-7z', '#c9744a', 1));
-const spot = x => f(`M${x - 4} 28h8l15 60h-38z`, '#ffe9a8', 'opacity=".34"') + f(`M${x - 2} 28h4l7 60h-18z`, '#fff6d4', 'opacity=".34"');
-const glass = f('M98 34h7L81 84h-7zM109 34h3L88 84h-3z', '#fff', 'opacity=".2"');
-const sign = (t, c, w) => {
-  const x = 74 - w / 2;
-  return sh(`M${x + 1} 5h${w}v26h-${w}z`, .3) + k(`M${x} 2h${w}v26h-${w}z`, c) + g('lv3', l(`M${x + 2} 4h${w - 4}v22h-${w - 4}z`, GOLD, 1.8)) + `<text x="74" y="${/[ุู]/.test(t) ? 21 : 23}" text-anchor="middle" class="shopsign">${t}</text>`;
-};
-const awning = (a, b, dot) => {
-  const seg = i => `M${2 + i * 12} 3h12v22q0 5-6 5t-6-5z`;
-  return sh('M2 30h144v5H2z', .22) + times(12, i => k(seg(i), i % 2 ? b : a, 1)) + f('M2 3h144v4H2z', '#fff', 'opacity=".28"')
-    + g('lv2', times(12, i => `<circle cx="${8 + i * 12}" cy="24" r="1.900" fill="${i % 2 ? a : dot}"/>`)) + g('lv3', l('M2 3h144', GOLD, 3));
-};
-const posts = c => k('M1 3h4v97H1zM143 3h4v97h-4z', c, 1) + g('lv3', l('M3 32v66M145 32v66', GOLD, 1.4));
-const smoke = (x, y, n = 3, c = '#fff6e6') => times(n, i => `<g transform="translate(${x + i * 8} ${y})"><path class="waft" style="--delay:${-i * .9}s" d="M0 0q-5-5 0-10t0-10q5 5 1.500 10T3 0z" fill="${c}" stroke="${INK}" stroke-opacity=".35" stroke-width=".7"/></g>`);
-
+// w = 298 คือร้านสองล็อก, gx = ตำแหน่งลูกค้า
 const SCENES = {
+  ...food, ...fashion, ...fun, ...know,
   cafe: {
     sign: 'คาเฟ่', signW: 70, color: '#8f4a2b',
     back: () => room('#dfc7a6', '#b59473', '#e9d8ba', '#c9b08a') + l('M14 69v16M32 69v16M50 69v16M68 69v16M86 69v16M104 69v16M122 69v16', '#9c7b5b', 1)
@@ -89,10 +70,6 @@ const SCENES = {
       + g('lv3', badge(14, neon('M-6 4l6-5 6 5zM0-1v-2q3 0 2-3', '#ff8fc0'))),
   },
 };
-// นีออนไม่ใช้ blur: เส้นหมึกหนารองพื้น + เส้นสี + ไส้ขาว
-function neon(d, c) { return l(d, '#3a2233', 4.400) + g('neon', l(d, c, 2.600) + l(d, '#fff8e8', .8)); }
-
-const badge = (x, d) => `<g class="neonlogo" transform="translate(${x} 14)"><circle r="10.500" fill="#3a2233" stroke="${GOLD}" stroke-width="1.600"/>${d}</g>`;
 export const hasScene = id => id in SCENES;
 /* opt: level 1-3 · mood main|happy|angry|sleepy · guests = รายการชุดลูกค้า 0-3 · uid ใช้เหลื่อมจังหวะ · smell = กำลังโดนกลิ่นกวน */
 export function shopScene(id, { level = 1, mood = 'main', guests = [], uid = 1, smell = false } = {}) {
@@ -100,7 +77,7 @@ export function shopScene(id, { level = 1, mood = 'main', guests = [], uid = 1, 
   return `<g class="shop ${state}" data-shop="${id}" data-lv="${level}">
 <g class="layer-back">${c.back()}</g>
 <g class="layer-mid">${who(OWNERS[id], mood, 24, 91, .36, uid, 'owner')}${c.mid()}</g>
-<g class="layer-front">${c.fx()}${glass}${guests.slice(0, 3).map((p, i) => who(p, mood === 'happy' ? 'happy' : 'main', 86 + i * 23, 99 + i % 2, .335, uid * 3 + i + 1, 'guest')).join('')}${smell ? g('stink', at(8, 82, 1.5, smoke(0, 0, 3, '#c2ad4e')) + at(58, 58, 1.5, smoke(0, 0, 2, '#c2ad4e'))) : ''}${c.front()}${sign(c.sign, c.color, c.signW)}${mood === 'sleepy' ? '<text class="zz" x="40" y="46" font-size="13" font-weight="800" fill="#3c5f86" stroke="#fffdf7" stroke-width="3" paint-order="stroke">z z</text>' : ''}</g></g>`;
+<g class="layer-front">${c.fx()}${glass(c.w)}${guests.slice(0, 3).map((p, i) => who(p, mood === 'happy' ? 'happy' : 'main', c.gx ? c.gx[i] : 86 + i * 23, 99 + i % 2, .335, uid * 3 + i + 1, 'guest')).join('')}${smell ? g('stink', at(8, 82, 1.5, smoke(0, 0, 3, '#c2ad4e')) + at(58, 58, 1.5, smoke(0, 0, 2, '#c2ad4e'))) : ''}${c.front()}${sign(c.sign, c.color, c.signW, c.w, c.fit)}${mood === 'sleepy' ? '<text class="zz" x="40" y="46" font-size="13" font-weight="800" fill="#3c5f86" stroke="#fffdf7" stroke-width="3" paint-order="stroke">z z</text>' : ''}</g></g>`;
 }
 
 // ---------- ชิ้นส่วนบรรยากาศ ----------

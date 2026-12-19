@@ -27,7 +27,8 @@ npm start
 - `src/engine.js` กติกาทั้งหมด ไม่แตะหน้าจอ ตัวแปรสมดุลอยู่ใน `TUNE`
 - `src/ui.js` หน้าจอและการกด
 - `src/art.js` ตึก ตัวละคร และภาพร้านชั่วคราวฐาน V4
-- `src/shop-scenes.js` + `src/motion.css` ฉากร้านจริง 3 เลเยอร์ Lv.1-3 ร้านที่ยังไม่มีฉากใช้ภาพชั่วคราวใน `art.js`
+- `src/shop-scenes.js` + `src/motion.css` ฉากร้านจริง 3 เลเยอร์ Lv.1-3 ครบ 24 ร้าน
+- `src/scene-kit.js` + `src/scenes-*.js` ชุดวาดกลางและฉากแยกตามหมวด ดูครบทุกร้านได้ที่ `gold-standard.html`
 - `src/paper.css` หน้าตา
 
 v0.2 ยังไม่มีเสียง

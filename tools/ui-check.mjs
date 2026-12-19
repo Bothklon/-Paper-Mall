@@ -96,7 +96,7 @@ try {
   await open(moods); await click('[data-act=continue]');
   const mo = await ev(`(()=>{const a=document.getAnimations(),p=new Set();a.forEach(x=>x.effect.getKeyframes().forEach(k=>Object.keys(k).forEach(n=>p.add(n))));['offset','computedOffset','easing','composite'].forEach(n=>p.delete(n));const act=a.filter(x=>x.effect.target.matches('.act,.who'));return{props:[...p],names:[...new Set(a.map(x=>x.animationName))],act:act.length,beats:new Set(act.map(x=>getComputedStyle(x.effect.target).animationDuration+x.effect.getComputedTiming().delay)).size}})()`);
   check(mo.props.every(p => ['transform', 'opacity'].includes(p)), `แอนิเมชันใช้ ${mo.props}`); check(mo.act > 4 && mo.beats === mo.act, 'ตัวละครขยับพร้อมกัน');
-  for (const n of ['pm-bounce', 'shiver', 'pm-steps', 'pm-drift', 'pm-pass', 'pm-glint']) check(mo.names.includes(n), `ไม่พบแอนิเมชัน ${n} (มี ${mo.names})`);
+  for (const n of ['bounce', 'shiver', 'pm-steps', 'pm-drift', 'pm-pass', 'pm-glint']) check(mo.names.includes(n), `ไม่พบแอนิเมชัน ${n} (มี ${mo.names})`);
   await shot('14-motion'); await click('.slot[data-uid]'); check(await ev('!!document.querySelector(".tap")&&!document.querySelector("dialog").open'), 'แตะร้านแล้วไม่เด้ง'); await until('document.querySelector("dialog").open'); await click('[data-act=close]');
   await click('[data-act=end]'); await until('document.querySelector(".float")'); await sleep(300); await shot('15-sales'); check(await ev('document.querySelectorAll(".float").length<=5'), 'ยอดขายลอยเกิน 5 ร้าน'); await until('document.querySelector("dialog").open||document.querySelector("#toast.on")');
   // ร้านต้นแบบ 3 ร้าน ครบ 3 เลเวล บนจอ 360 และ 390
