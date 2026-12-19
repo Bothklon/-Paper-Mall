@@ -1,7 +1,7 @@
 // เสียงทั้งเกมสังเคราะห์ด้วย Web Audio API ไม่มีไฟล์เสียง โทนไม้/กระดาษ นุ่มหู
 // ใช้: const audio = createAudio(); audio.attach(); แล้วเรียก audio.sfx(ชื่อ) ทุกคำสั่งพังเงียบ ไม่โยน Error
 export const AUDIO_KEY = 'paper-mall.audio';
-export const LEVELS = { master: 1.6, sfx: .9, bgm: .24 }; // เพลงเบากว่าเอฟเฟกต์ เล่นยาว 72 เทิร์นไม่ล้าหู
+export const LEVELS = { master: 1.6, sfx: .9, bgm: .06 }; // เพลงเบากว่าเอฟเฟกต์ เล่นยาว 72 เทิร์นไม่ล้าหู
 const UI_SOUNDS = new Set(['tap', 'open', 'close']); // เสียงหน้าจอ หลีกให้เสียงเหตุการณ์ที่มาพร้อมกัน
 const DUCK = { fever: 1.3, star: 2.2, cashUp: .8, cashDown: .9, combo: .9, good: .7, bad: .8 }; // วินาทีที่หรี่เพลงลง
 const hz = n => 440 * 2 ** ((n - 69) / 12);

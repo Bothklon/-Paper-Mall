@@ -103,6 +103,7 @@ input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); 
    ตัวละครวาดในกรอบ 100x170 แล้วย่อ .38 ระยะในคีย์เฟรมจึงคูณ 1/.38 ให้ได้ระยะตามสเปกบนตึก (4px = 10.5, 1.5px = 4) */
 .slot .shop { transform: none !important; transition: none; } /* การยุบตอนแตะทำที่ .juice ที่เดียว */
 .act { transform-origin: 50px 170px; } /* กลางล่าง: เท้าติดพื้น */
+.fx-bus, .fx-ped, .fx-crowd { pointer-events: none; } /* รถและคนเดินเป็นแค่ฉาก แตะทะลุถึงร้านชั้น F1 */
 .glint { transform-origin: 0 0; } .fx-cloud { transform: translateX(var(--rest)); }
 @media (prefers-reduced-motion: no-preference) {
   .act { animation: pm-sway calc(2.5s + var(--v) * 1s) cubic-bezier(.37, 0, .63, 1) calc(var(--d) - var(--now, 0s)) infinite; }

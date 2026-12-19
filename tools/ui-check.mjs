@@ -123,6 +123,15 @@ try {
     await open({ ...full, event }); await click('[data-act=continue]');
     const b = await ev(`(()=>{const r=q=>document.querySelector(q).getBoundingClientRect(),a=document.querySelector('.fx-bus').getAnimations()[0];a.pause();a.currentTime=a.effect.getComputedTiming().delay+3600;return r('.fx-bus').top-r('.plaza').bottom})()`); check(b >= 0, `รถเมล์ทับป้ายลาน ${b}`); await shot(`18-bus-${event || 'plain'}`);
   }
+  // รถและคนเดินทุกจังหวะต้องไม่รับการแตะแทนร้านและบันไดเลื่อนชั้น F1
+  for (const [w, h] of [[360, 640], [390, 844]]) {
+    await size(w, h); await open({ ...full, event: 'bookfair', owned: [...full.owned, 'bus'] }); await click('[data-act=continue]');
+    const r = await ev(`(()=>{const fx='.fx-bus,.fx-ped,.fx-crowd',els=[...document.querySelectorAll(fx)],an=els.map(e=>e.getAnimations()[0]).filter(Boolean),T=Math.max(...an.map(a=>a.effect.getComputedTiming().duration)),spots=[...document.querySelectorAll('#world [data-act]')].map(e=>e.getBoundingClientRect());let over=0,hit=0;an.forEach(a=>a.pause());for(let i=0;i<120;i++){an.forEach(a=>{a.currentTime=a.effect.getComputedTiming().delay+T*(1+i/120)});for(const e of els){const b=e.getBoundingClientRect();for(const s of spots){const l=Math.max(b.left,s.left,0),r=Math.min(b.right,s.right,innerWidth),t=Math.max(b.top,s.top),m=Math.min(b.bottom,s.bottom);if(r-l<2||m-t<2)continue;over++;for(const fxp of [.25,.5,.75])for(const fyp of [.25,.5,.75])if(document.elementFromPoint(l+(r-l)*fxp,t+(m-t)*fyp)?.closest(fx))hit++}}}return{over,hit,kinds:new Set(els.map(e=>e.getAttribute('class'))).size}})()`);
+    console.log('รถ/คนทับจุดแตะ', JSON.stringify(r)); check(r.kinds === 3 && r.over > 0, `ตรวจรถและคนบังการแตะไม่ครบ ${w}`); check(r.hit === 0, `รถหรือคนบังการแตะ ${r.hit} จุด ${w}`);
+  }
+  // ระดับเสียงจริงหลังผ่านตัวปรับเสียง: ยอดของเพลงทั้งลูปต้องต่ำกว่าเสียงแตะชัดเจน
+  const vol = await ev(`(async()=>{const {createAudio,LOOP_STEPS}=await import('./src/audio.js'),o={};for(const n of ['bgm','tap','open','close']){const C=new OfflineAudioContext(1,44100*(n==='bgm'?38:1),44100),a=createAudio({AudioContext:function(){return C},storage:{getItem:()=>'{"bgm":false}',setItem(){}}});a.unlock();if(n==='bgm')a.renderBgm(37);else{a.sfx(n);await null}const d=(await C.startRendering()).getChannelData(0);o[n]=+d.reduce((m,v)=>Math.max(m,Math.abs(v)),0).toFixed(3)}return o})()`);
+  console.log('ยอดเสียง', JSON.stringify(vol)); check(vol.bgm > .01 && vol.bgm < Math.min(vol.tap, vol.open, vol.close) * .75, `เพลงไม่เบากว่าเสียงแตะ ${JSON.stringify(vol)}`);
   // สิ้นปีและฉากจบ
   const last = structuredClone(big); last.turn = 72; last.endless = false; await open(last); await click('[data-act=continue]'); await click('[data-act=end]');
   for (let i = 0; i < 5 && !await ev('!!document.querySelector("[data-act=newPlus]")'); i++) { await until('document.querySelector("dialog[open] .acts button")'); if (await ev('!!document.querySelector(".me")')) { await shot('12-year'); await audit('สิ้นปี'); } if (await ev('!!document.querySelector("dialog .acts [data-act=close]")')) await click('dialog .acts [data-act=close]'); await sleep(60); }
