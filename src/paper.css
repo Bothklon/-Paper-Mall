@@ -93,7 +93,7 @@ input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); 
   .m-quiet .act { animation-name: pm-doze; animation-duration: calc(3.8s + var(--v) * 1s); animation-timing-function: cubic-bezier(.45, 0, .55, 1); }
   .esc:not(.off) .fx-steps { animation: pm-steps 1.3s linear calc(0s - var(--now, 0s)) infinite; }
   .fx-cloud { animation: pm-drift var(--t) linear calc(var(--d) - var(--now, 0s)) infinite; }
-  .fx-bus { animation: pm-pass 22s linear calc(-2s - var(--now, 0s)) infinite; }
+  .fx-bus { animation: pm-pass 22s linear calc(var(--i, 0) * -7.33s - 2s - var(--now, 0s)) infinite; }
   .glint { animation: pm-glint 3.2s ease-in-out calc(0s - var(--now, 0s)) infinite; }
   .slot .who { animation-delay: calc(var(--delay) - var(--now, 0s)); } /* ฉากร้านจริงใน motion.css เดินต่อจังหวะเดิมหลังวาดใหม่ */
   .tap .juice { animation: pm-tap .19s ease-out both; }

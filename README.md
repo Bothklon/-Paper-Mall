@@ -29,6 +29,7 @@ npm start
 - `src/art.js` ตึก ตัวละคร และภาพร้านชั่วคราวฐาน V4
 - `src/shop-scenes.js` + `src/motion.css` ฉากร้านจริง 3 เลเยอร์ Lv.1-3 ครบ 27 ร้าน
 - `src/scene-kit.js` + `src/scenes-*.js` ชุดวาดกลางและฉากแยกตามหมวด ดูครบทุกร้านได้ที่ `gold-standard.html`
+- `src/vehicles.js` รถหน้าห้าง รถเมล์ แท็กซี่ เก๋ง สองแถว
 - `src/paper.css` หน้าตา
 
 v0.3 ยังไม่มีเสียง

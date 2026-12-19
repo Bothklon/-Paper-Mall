@@ -26,8 +26,6 @@
 .brokensign { transform: rotate(-8deg); }
 .cloud { opacity: .8; animation: cloud var(--dur, 48s) linear var(--delay, 0s) infinite alternate; }
 @keyframes cloud { from { transform: translateX(-60px); } to { transform: translateX(90px); } }
-.bus { transform: translateX(-120px); animation: bus 18s linear infinite; }
-@keyframes bus { 0%, 45% { transform: translateX(-120px); } 100% { transform: translateX(900px); } }
 .combostar { animation: star 2.4s ease-in-out infinite; }
 @keyframes star { 0%, 100% { transform: rotate(-12deg) scale(.94); } 50% { transform: rotate(12deg) scale(1.08); } }
 
@@ -40,8 +38,7 @@
 /* ลากหรือซูมอยู่: ใส่ .moving ที่ #stage เพื่อพักภาพเคลื่อนไหว */
 #stage.moving * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
-  .who, .waft, .neon, .zz, .steps, .cloud, .bus, .combostar, .salefloat { animation: none !important; }
-  .bus { transform: translateX(150px); }
+  .who, .waft, .neon, .zz, .steps, .cloud, .combostar, .salefloat { animation: none !important; }
   .shop { transition: none; } .slot:active .shop, .slot.tap .shop { transform: none; }
 }
 /* กรอบ Fever อยู่ใต้ป้าย ไม่ทับสระบนและวรรณยุกต์ */

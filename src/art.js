@@ -1,6 +1,7 @@
 // ภาพ SVG ทั้งหมดวาดด้วยโค้ด ตัวละครใช้สัดส่วนและเส้นหมึกฐาน V4 (กรอบ 100x170)
 // ภาพร้านจริงอยู่ที่ shop-scenes.js ร้านที่ยังไม่มีฉากจะใช้ภาพชั่วคราวจาก draft()
 import { hasScene, shopScene } from './shop-scenes.js';
+import { traffic, parkedSongthaew } from './vehicles.js';
 const INK = '#231A14', CREAM = '#FFFDF7';
 const SKIN = [['#f0cbaa', '#deb998'], ['#e0ad83', '#c9946b'], ['#c98f66', '#ad7550']];
 const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -240,8 +241,8 @@ function streetArt(s, E, w) {
   const stage = art ? `<g class="plaza"><path d="M${mid - 96} 1h192v33H${mid - 96}z" fill="${art[0]}"/><path d="M${mid - 96} 1h192v4H${mid - 96}z" fill="#ffc845"/><text x="${mid}" y="27" text-anchor="middle" class="sign">${art[1]}</text></g>`
     : `<g class="plaza"><path d="M${mid - 74} 4h148v30H${mid - 74}z" fill="#fff6e2" stroke="#b9a88c" stroke-width="1.500"/><text x="${mid}" y="26" text-anchor="middle" font-size="20" font-weight="700" fill="#5b4a3a">ลานกิจกรรม</text></g>`;
   const bus = `<g transform="translate(34,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-25 -2h50v25h-50z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="18" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">BUS</text></g>`;
-  const van = E.has(s, 'songthaew') ? `<g transform="translate(${w - 62},20)"><path d="M0 0h36v-8h12l6 10v16H0z" fill="#c2463c"/><path d="M4 2h28v8H4zM38-4h8l4 7H38z" fill="#d9eef0"/><circle cx="11" cy="19" r="6"/><circle cx="43" cy="19" r="6"/></g>` : '';
-  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="22" fill="#6d747a"/><path d="M-3000 53h6000" stroke="#f4e6a8" stroke-width="2" stroke-dasharray="18 14"/>${bus}${stage}${van}<g transform="translate(-260,36) scale(.8)"><g class="fx-bus" style="--go:${(w + 620) / .8}px"><path d="M4 0h92q6 0 6 6v22H0V4q0-4 4-4z" fill="#e8a33c"/><path d="M0 17h102v5H0z" fill="#c2463c"/><path d="M7 5h15v10H7zM26 5h15v10H26zM45 5h15v10H45zM64 5h15v10H64zM84 5h14v12H84z" fill="#d9eef0"/><circle cx="20" cy="29" r="6.500"/><circle cx="80" cy="29" r="6.500"/><circle cx="20" cy="29" r="2.500" fill="#b7c9c6"/><circle cx="80" cy="29" r="2.500" fill="#b7c9c6"/></g></g>`;
+  const van = E.has(s, 'songthaew') ? parkedSongthaew(w - 68) : '';
+  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="22" fill="#6d747a"/><path d="M-3000 53h6000" stroke="#f4e6a8" stroke-width="2" stroke-dasharray="18 14"/>${bus}${stage}${van}${traffic(w, E.has(s, 'songthaew'))}`;
 }
 // ขั้นบันไดเลื่อนทีละ 1 ช่วงพอดี วนแล้วจึงไม่เห็นรอยต่อ
 function escArt(st) {

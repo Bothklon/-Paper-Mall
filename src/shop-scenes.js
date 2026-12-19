@@ -85,7 +85,6 @@ export function shopScene(id, { level = 1, mood = 'main', guests = [], uid = 1, 
 
 // ---------- ชิ้นส่วนบรรยากาศ ----------
 export const cloud = (x, y, i = 0) => `<g transform="translate(${x} ${y})"><path class="cloud" style="--delay:${-i * 13}s;--dur:${40 + i * 7 % 21}s" d="M0 0q4-20 24-16 12-22 34-8 22-2 20 24z" fill="#fffdf7"/></g>`;
-export const busArt = y => `<g transform="translate(0 ${y})"><g class="bus"><path d="M0 0h74q6 0 6 6v20H0z" fill="#d9513d" stroke="${INK}" stroke-width="1.500"/><path d="M5 5h12v9H5zM21 5h12v9H21zM37 5h12v9H37zM57 5h19v12H57z" fill="#d9eef0" stroke="${INK}"/><path d="M0 19h80v3H0z" fill="#ffc845"/><circle cx="17" cy="27" r="6" fill="${INK}"/><circle cx="62" cy="27" r="6" fill="${INK}"/><circle cx="17" cy="27" r="2.200" fill="#cfd6d4"/><circle cx="62" cy="27" r="2.200" fill="#cfd6d4"/></g></g>`;
 export const comboStar = (x, y) => `<g transform="translate(${x} ${y})"><g class="combostar"><path d="M0-9l2.700 5.600 6.200.800-4.500 4.300 1.100 6.200L0 5l-5.500 2.900 1.100-6.200-4.500-4.300 6.200-.8z" fill="#ffc845" stroke="#7a450c" stroke-width="1.500" stroke-linejoin="round"/></g></g>`;
 // บันไดเลื่อนกรอบ 44x70: state ok | broken | none, ขั้นเลื่อนพอดี 1 ช่วง (8,-10) แล้ววนจึงไร้รอยต่อ; uid ต้องไม่ซ้ำในหน้า
 export function escalator(state, uid) {
