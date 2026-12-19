@@ -282,13 +282,14 @@ function escArt(st) {
   const ok = st === 'ok', steps = Array.from({ length: 7 }, (_, i) => `<path d="M${14 + i * 5} ${99 - i * 7}h9v-5"/>`).join('');
   return `<path d="M7 98h13L43 63h9" fill="none" stroke="${ok ? '#37545a' : '#8f8378'}" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#ramp)"><g class="fx-steps" fill="none" stroke="${ok ? '#b9d4d2' : '#c9beb0'}" stroke-width="2">${steps}</g></g><path d="M8 85h9L40 50h12" fill="none" stroke="${ok ? '#e4573d' : '#b5a999'}" stroke-width="3.500" stroke-linejoin="round"/>${st === 'broken' ? '<g transform="rotate(-9 30 80)"><path d="M6 66h48v27H6z" fill="#ffc845" stroke="#231A14" stroke-width="1.500"/><text x="30" y="87" text-anchor="middle" font-size="20" font-weight="800">พัง</text></g>' : ''}`;
 }
-// PLACEHOLDER รอฝ่ายวาดภาพ: ป้ายไฟฉบับแฟนเพจ (โค้ดถาวร) หลอดไฟรอบป้ายห้างกับป้ายห้อยด้านล่าง
+// ป้ายไฟฉบับแฟนเพจ (โค้ดถาวร): กรอบไฟวิ่งครอบขอบป้ายห้าง ไม่ทับชื่อ กับริบบิ้นหัวใจและดาวห้อยด้านล่าง
 function fanSign(w) {
-  const n = Math.round(w / 22), dots = [];
-  for (let i = 0; i <= n; i++) dots.push([i * w / n, 0], [i * w / n, 42]);
-  dots.push([0, 21], [w, 21]);
-  const bulbs = k => dots.filter((_, i) => (i >> 1) % 2 === k).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.500"/>`).join('');
-  return `<g class="fansign" pointer-events="none"><g stroke="#8a4b00" stroke-width="1.200"><g class="neon" fill="#ffe27a">${bulbs(0)}</g><g fill="#fffbe6">${bulbs(1)}</g></g><g transform="translate(${w / 2 - 48},37)"><rect x="2" y="3" width="96" height="25" rx="5" fill="#173f42" opacity=".35"/><rect width="96" height="25" rx="5" fill="#1f4f9e" stroke="#ffc845" stroke-width="2.500"/><text x="48" y="19.500" text-anchor="middle" font-size="20.500" font-weight="800" fill="#fff">แฟนเพจ</text></g></g>`;
+  const n = Math.round(w / 22), dots = [[1, 21, 1], [w - 1, 21, n + 1]];
+  for (let i = 0; i <= n; i++) for (const y of [1, 41]) dots.push([1 + i * (w - 2) / n, y, i]);
+  const bulbs = (r, k) => dots.filter(d => k === undefined || d[2] % 2 === k).map(([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}"/>`).join('');
+  const badge = (x, fill, icon) => `<g transform="translate(${x},12.500)"><circle r="13" fill="${fill}" stroke="#231A14" stroke-width="1.800"/><circle r="10.300" fill="none" stroke="#fff3d1" stroke-width="1.200"/>${icon}</g>`;
+  return `<g class="fansign" pointer-events="none"><path fill-rule="evenodd" d="M2-2h${w - 4}l6 5v37l-6 6H2l-6-6V3zM6 6v30h${w - 12}V6z" fill="#1d3557" stroke="#231A14" stroke-width="1.800" stroke-linejoin="round"/><path d="M6 6h${w - 12}v30H6z" fill="none" stroke="#ffc845" stroke-width="1.800"/><g fill="#a8662a" stroke="#231A14" stroke-width="1">${bulbs(3.9)}</g><g class="fx-bulb" fill="#ffd94f">${bulbs(3.4, 0)}</g><g class="fx-bulb odd" fill="#fff3c4">${bulbs(3.4, 1)}</g>
+  <g transform="translate(${w / 2 - 62},37)"><path d="M-2 6h-25l8 10-8 10H12zM126 6h25l-8 10 8 10H112z" fill="#a32c3c" stroke="#231A14" stroke-width="1.800" stroke-linejoin="round"/><path d="M0 2h124v25H0z" fill="#173f42" opacity=".35"/><path d="M0 0h124v25H0z" fill="#d9404f" stroke="#231A14" stroke-width="1.800"/><path d="M0 3h124M0 22h124" stroke="#ffc845" stroke-width="1.500"/><text x="62" y="19.500" text-anchor="middle" font-size="21" font-weight="800" fill="#fff">แฟนเพจ</text>${badge(0, '#1d3557', '<path d="M0 7.500C-12-1-6-8.500 0-3 6-8.500 12-1 0 7.500z" fill="#ff7d86"/><path d="M-4.500-2.500q1-1.800 2.500-1" fill="none" stroke="#fff" stroke-width="1.300" stroke-linecap="round"/>')}${badge(124, '#1d3557', '<path d="M0-8l2.400 5 5.400.7-4 3.800 1 5.400L0 4.300l-4.800 2.600 1-5.400-4-3.800 5.400-.7z" fill="#ffc845"/>')}</g></g>`;
 }
 
 export function world(E, s, perks = []) {

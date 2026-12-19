@@ -113,6 +113,7 @@ input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); 
   .esc:not(.off) .fx-steps { animation: pm-steps 1.3s linear calc(0s - var(--now, 0s)) infinite; }
   .fx-cloud { animation: pm-drift var(--t) linear calc(var(--d) - var(--now, 0s)) infinite; }
   .fx-bus, .fx-ped { animation: pm-pass var(--T) linear calc(var(--at) - var(--T) + 2s - var(--now, 0s)) infinite; } /* คีย์เฟรมรถและผู้โดยสารสร้างใน vehicles.js */
+  .fx-bulb { animation: pm-bulb 1.6s steps(1) calc(0s - var(--now, 0s)) infinite; } .fx-bulb.odd { animation-delay: calc(-.8s - var(--now, 0s)); } /* ไฟป้ายแฟนเพจติดสลับกัน */
   .fx-crowd { animation: pm-parade var(--T) linear calc(var(--i) * .95s - var(--T) - var(--now, 0s)) infinite; }
   .fx-hop { animation: pm-hop .62s ease-in-out calc(var(--i) * -.17s - var(--now, 0s)) infinite; }
   .glint { animation: pm-glint 3.2s ease-in-out calc(0s - var(--now, 0s)) infinite; }
@@ -120,7 +121,7 @@ input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); 
   .tap .juice { animation: pm-tap .19s ease-out both; }
   .float { animation: pm-rise 1s ease-out calc(var(--i) * .05s) both; }
   dialog[open] { animation: up .18s ease-out; }
-  #app:has(~ dialog[open]) :is(.act, .who, .waft, .neon, .zz, .fx-steps, .fx-cloud, .fx-bus, .fx-ped, .fx-crowd, .fx-hop, .glint) { animation-play-state: paused; } /* เปิดแผ่นอยู่ พักฉากหลังไว้ */
+  #app:has(~ dialog[open]) :is(.act, .who, .waft, .neon, .zz, .fx-steps, .fx-cloud, .fx-bus, .fx-ped, .fx-crowd, .fx-hop, .fx-bulb, .glint) { animation-play-state: paused; } /* เปิดแผ่นอยู่ พักฉากหลังไว้ */
 }
 @keyframes pm-sway { 0%, 100% { transform: rotate(-2.5deg) scaleY(.97); } 50% { transform: rotate(2.5deg) scaleY(1); } }
 @keyframes pm-bounce { 0%, 100% { transform: translateY(0) scale(1.04, .96); } 45% { transform: translateY(-10.5px) scale(.96, 1.06); } }
@@ -129,6 +130,7 @@ input, textarea { width: 100%; min-height: 44px; border: 2px solid var(--line); 
 @keyframes pm-steps { to { transform: translate(5px, -7px); } }
 @keyframes pm-drift { from { transform: translateX(0); } to { transform: translateX(var(--go)); } }
 @keyframes pm-parade { 0% { transform: translate(0, 0); opacity: 1; } 93% { transform: translate(calc(var(--go) * .97), 0); opacity: 1; } 98.5% { transform: translate(var(--go), -30px); opacity: 1; } 100% { transform: translate(var(--go), -34px); opacity: 0; } }
+@keyframes pm-bulb { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes pm-hop { 0%, 100% { transform: translateY(0) rotate(-4deg); } 25%, 75% { transform: translateY(-4.5px) rotate(0); } 50% { transform: translateY(0) rotate(4deg); } }
 @keyframes pm-glint { 0%, 100% { transform: rotate(-14deg) scale(1); opacity: 1; } 50% { transform: rotate(14deg) scale(.82); opacity: .65; } }
 @keyframes pm-tap { 0% { transform: scale(1); } 40% { transform: scale(.97); } 75% { transform: scale(1.012); } 100% { transform: scale(1); } }
