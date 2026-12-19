@@ -10,13 +10,13 @@ const put = (s, id, floor, slot, level = 1) => { const x = { uid: uid++, id, flo
 const kinds = (s, x) => E.troubles(s, x).map(p => p.kind);
 const finite = (v, path = 's') => { if (typeof v === 'number') assert.ok(Number.isFinite(v), path); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) finite(x, `${path}.${k}`); };
 
-test('ข้อมูลครบ: 24 ร้าน 8 คอมโบ 10 ลูกค้า และ id อ้างถึงกันถูก', () => {
-  assert.deepEqual([data.shops.length, data.combos.length, data.regulars.length], [24, 8, 10]);
+test('ข้อมูลครบ: 27 ร้าน 10 คอมโบ 10 ลูกค้า และ id อ้างถึงกันถูก', () => {
+  assert.deepEqual([data.shops.length, data.combos.length, data.regulars.length], [27, 10, 10]);
   for (const c of data.combos) c.shops.forEach(i => assert.ok(E.S[i], i));
   for (const r of data.regulars) [...r.favs, r.want].forEach(i => assert.ok(E.S[i], i));
   for (const e of data.events.atrium) (e.fx.shops || []).forEach(i => assert.ok(E.S[i], i));
   const size = id => E.C[id].shops.reduce((n, i) => n + E.S[i].size, 0);
-  assert.equal(size('family'), 5); assert.equal(size('movie'), 4);
+  assert.equal(size('family'), 5); assert.equal(size('movie'), 4); assert.equal(size('healthy'), 4); assert.equal(size('party'), 5);
 });
 test('ปฏิทิน 24 เทิร์น 4 ฤดู', () => {
   assert.deepEqual(calendar(1), { year: 1, month: 1, late: false, season: 'winter', yearEnd: false });
@@ -68,6 +68,27 @@ test('ร้าน 2 ล็อกกวนร้านข้างทั้ง�
   assert.deepEqual([kinds(s, a), kinds(s, c)], [['smell'], ['smell']]);
   const d = fresh({ shops: [], turn: 17 }), x = put(d, 'boba', 'F1', 0), one = E.gpOf(d, x); put(d, 'boba', 'F1', 1);
   assert.ok(Math.abs(E.gpOf(d, x) - one / 2) <= 1);
+});
+test('ร้านใหญ่ v0.3: ใช้ 2 ล็อก คอมโบต้องมีปีกข้าง และผลตรงสเปก', () => {
+  for (const [id, star, rent, spend] of [['gym', 3, 6000, 52], ['shabu', 4, 7000, 68], ['bowling', 4, 6500, 60]]) { const d = E.S[id]; assert.deepEqual([d.size, d.star, d.rent, d.spend, d.tags.includes('anchor')], [2, star, rent, spend, true]); }
+  const h = fresh({ shops: [], turn: 17, rating: 50, star: 3 }); put(h, 'gym', 'F1', 0); const spa = put(h, 'spa', 'F1', 2);
+  assert.equal(E.fits(h, 'cafe', 'F1', 3), false); h.floors.F1.wing = true; assert.equal(E.fits(h, 'cafe', 'F1', 3), true);
+  const rent = E.rentOf(h, spa); put(h, 'cafe', 'F1', 3); assert.ok(Math.abs(E.rentOf(h, spa) / rent - 1.25) < 0.01);
+  assert.deepEqual(E.activeCombos(h).map(a => a.combo.id), ['healthy']); assert.equal(kinds(h, spa).length, 0);
+  const p = fresh({ shops: [], turn: 17, star: 4 }); p.floors.F1.wing = true; const bowl = put(p, 'bowling', 'F1', 0); put(p, 'shabu', 'F1', 2);
+  const gp = E.gpOf(p, bowl), fever = E.feverGain(p), ar = put(p, 'arcade', 'F1', 4);
+  assert.deepEqual(E.activeCombos(p).map(a => a.combo.id), ['party']); assert.ok(Math.abs(E.gpOf(p, bowl) / gp - 1.3) < 0.02, 'GP +30%');
+  assert.equal(E.feverGain(p), fever + 1 + 4 + 5); ar.floor = 'F2'; assert.equal(E.activeCombos(p).length, 0);
+});
+test('คอมโบไม่ซ้อน: ค่าเช่าใช้ตัวคูณสูงสุด เรตติ้งและ Fever คงที่นับครั้งเดียวต่อชื่อ', () => {
+  const rows = (s, f, ids) => { let at = 0; s.floors[f] = { wing: true, fix: {} }; for (const id of ids) { put(s, id, f, at); at += E.S[id].size; } };
+  const s = fresh({ shops: [], turn: 17, star: 4 }); rows(s, 'F1', ['gym', 'spa', 'cafe', 'clinic', 'perfume']);
+  assert.deepEqual(E.activeCombos(s).map(a => a.combo.id).sort(), ['healthy', 'luxury']); assert.equal(E.rentOf(s, s.shops[0]), 7800);
+  const gain = floors => { const t = fresh({ shops: [], turn: 17, star: 4, rating: 50 }); floors.forEach(f => rows(t, f, ['gym', 'spa', 'cafe'])); t.shops.forEach(x => { x.bad = 0; }); E.endTurn(t); return t.rating; };
+  assert.equal(gain(['F1', 'F2']), gain(['F1'])); assert.ok(gain(['F1']) >= 52);
+  const base = fresh({ shops: [], turn: 17, star: 4 }); rows(base, 'F1', ['arcade', 'figures', 'it']); const nerd = E.feverGain(base);
+  rows(base, 'F2', ['bowling', 'shabu', 'arcade']); const calm = base.shops.filter(x => x.floor === 'F2' && !kinds(base, x).length).length;
+  assert.equal(E.feverGain(base), nerd + (calm + 4) * 1.5 + 5);
 });
 test('บิลรายเดือนและส่วนลด', () => {
   const s = fresh({ turn: 18 }); assert.equal(E.billOf(s), 2700); s.owned = ['aircon']; assert.equal(E.billOf(s), 2160);

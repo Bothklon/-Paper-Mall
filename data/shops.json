@@ -22,5 +22,8 @@
 {"id":"copy","name":"ร้านถ่ายเอกสาร/ปริ้นท์","short":"ถ่ายเอกสาร","cat":"know","star":1,"size":1,"rent":1600,"spend":18,"groups":["student","worker"],"tags":[],"peak":["school"],"owner":"เฮียตึ๋ง"},
 {"id":"it","name":"ร้านไอที & มือถือ","short":"ไอที-มือถือ","cat":"know","star":2,"size":1,"rent":3000,"spend":42,"groups":["worker","student"],"tags":[],"peak":[],"owner":"ช่างอาร์ต"},
 {"id":"tutor","name":"สถาบันกวดวิชา","short":"กวดวิชา","cat":"know","star":2,"size":1,"rent":3200,"spend":36,"groups":["student"],"tags":["hatesSound"],"peak":["school"],"owner":"ครูพี่เอ็ม"},
-{"id":"market","name":"ซูเปอร์มาร์เก็ต","short":"ซูเปอร์ฯ","cat":"know","star":2,"size":2,"rent":5000,"spend":40,"groups":["family","worker"],"tags":["anchor"],"peak":[],"owner":"ผจก.สมชาย"}
+{"id":"market","name":"ซูเปอร์มาร์เก็ต","short":"ซูเปอร์ฯ","cat":"know","star":2,"size":2,"rent":5000,"spend":40,"groups":["family","worker"],"tags":["anchor"],"peak":[],"owner":"ผจก.สมชาย"},
+{"id":"gym","name":"ฟิตเนส & ยิมหรู","short":"ฟิตเนส","cat":"know","star":3,"size":2,"rent":6000,"spend":52,"groups":["worker","vip"],"tags":["anchor"],"peak":[],"owner":"โค้ชบาส"},
+{"id":"shabu","name":"บุฟเฟต์ชาบูพรีเมียม","short":"ชาบูพรีเมียม","cat":"food","star":4,"size":2,"rent":7000,"spend":68,"groups":["family","vip"],"tags":["anchor","smell"],"peak":["winter"],"owner":"เชฟเคนจิ"},
+{"id":"bowling","name":"ลานโบว์ลิ่ง","short":"โบว์ลิ่ง","cat":"fun","star":4,"size":2,"rent":6500,"spend":60,"groups":["family","student"],"tags":["anchor","sound"],"peak":["summer","winter"],"owner":"พี่พิน"}
 ]

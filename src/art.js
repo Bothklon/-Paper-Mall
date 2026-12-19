@@ -49,6 +49,8 @@ const PROP = {
   scan: '<path d="M68 98h20v10H78l3 14h-8l-2-14h-3z" fill="#50585c"/><path d="M64 100h4v6h-4z" fill="#df5d50"/>',
   bag: '<path d="M68 108h20v22H68z" fill="#df7a4c"/><path d="M73 108q5-13 10 0" fill="none" stroke="#8a4525" stroke-width="2.4"/>',
   phone: '<path d="M73 102h11v19H73z" fill="#2b3a44"/><path d="M75 105h7v12h-7z" fill="#9fd3d0"/>',
+  meat: '<path d="M54 108h46l-5 9H59z" fill="#2b2527"/><path d="M58 108q3-10 10-6 4-7 11-1 8-5 15 7z" fill="#d8475a"/><path d="M64 106q4-4 8 0M76 105q4-4 8 0" fill="none" stroke="#ffe3dc" stroke-width="2.4"/>',
+  ball: '<circle cx="80" cy="112" r="15" fill="#e4577a" stroke="#231A14" stroke-width="2"/><circle cx="76" cy="105" r="2"/><circle cx="83" cy="103.500" r="2"/><circle cx="81" cy="110" r="2"/>',
 };
 const ACC = {
   apron: '<path d="M38 92h24l5 38H33z" fill="#FFFDF7" opacity=".92"/><path d="M40 92L37 80M60 92l3-12" stroke="#FFFDF7" stroke-width="3"/>',
@@ -69,6 +71,10 @@ const ACC = {
   scarf: '<path d="M26 32Q24 6 50 6t24 26q-24-15-48 0z" fill="#df7a4c"/><circle cx="40" cy="16" r="2" fill="#fff"/><circle cx="56" cy="13" r="2" fill="#fff"/>',
   bow: '<path d="M50 9L33-1v18zM50 9L67-1v18z" fill="#df5d7d"/><circle cx="50" cy="9" r="4" fill="#b63c5d"/>',
   clipin: '<path d="M62 16l10 5-4 6-9-6z" fill="#f0c04c"/>',
+  tank: '<path d="M38 79q12 18 24 0l4 1q-2 13 4 20l1 33H29l1-33q6-7 4-20z" fill="#2f9fbd"/><path d="M30 112h40v6H30z" fill="#fffdf7"/>',
+  kenji: '<path d="M42 78l8 10 8-10" fill="none" stroke="#d9402f" stroke-width="3.4"/><path d="M50 88v45" stroke="#d9402f" stroke-width="1.6"/><path d="M43 98h.1M43 110h.1M57 98h.1M57 110h.1" stroke="#e8b84a" stroke-width="4.4" stroke-linecap="round"/>',
+  polo: '<path d="M32 92h36v7H31zM31 106h38v7H30zM30 120h40v7H30z" fill="#fffdf7"/><path d="M39 77l11 12 11-12 3 5-9 10-5-4-5 4-9-10z" fill="#4a2f9c"/>',
+  blackhat: '<path d="M27 27Q24 2 50 2t23 25z" fill="#2b2527"/><path d="M26 22h48v8H26z" fill="#d9402f"/>',
 };
 const GLASSES = '<g fill="none" stroke="#231A14" stroke-width="1.8"><circle cx="40" cy="47" r="7.500"/><circle cx="60" cy="47" r="7.500"/><path d="M47.500 46h5"/></g>';
 
@@ -85,7 +91,7 @@ function face(mood, dark) {
 // p: {skin,hair,back,hc,top,legs,acc[],glasses,prop,skirt}
 export function person(p, mood = 'main') {
   const [skin, dark] = SKIN[p.skin || 0], hc = p.hc || '#2a2230', back = BACK[p.back], acc = p.acc || [];
-  const over = acc.filter(a => ['cap', 'chef', 'scarf', 'bow', 'clipin'].includes(a)), wear = acc.filter(a => !over.includes(a));
+  const over = acc.filter(a => ['cap', 'chef', 'blackhat', 'scarf', 'bow', 'clipin'].includes(a)), wear = acc.filter(a => !over.includes(a));
   const legs = '<rect x="36" y="126" width="12" height="38"/><rect x="52" y="126" width="12" height="38"/><path d="M31 170q0-9 9-9h9v9zM51 170v-9h9q9 0 9 9z"/>';
   const skirt = p.skirt ? `<path d="M30 124h40l6 24H24z" fill="${p.legs}"/>` : '';
   return `<g stroke="${CREAM}" fill="${CREAM}" stroke-width="5" stroke-linejoin="round"><path d="${HEAD}"/><path d="${FRONT[p.hair || 'short']}"/>${back ? `<path d="${back}"/>` : ''}<path d="${BODY}"/><path d="${ARM_L}"/><path d="${ARM_R}"/>${legs}</g>
@@ -121,6 +127,9 @@ export const OWNERS = {
   it: { hair: 'short', hc: '#2b2422', top: '#2f7fb0', prop: 'driver', skin: 1 },
   tutor: { hair: 'side', hc: '#2c2527', top: '#f4f0e4', acc: ['tie'], prop: 'pen' },
   market: { hair: 'short', hc: '#4a3b33', top: '#f4ecd8', acc: ['greenvest'], prop: 'scan', skin: 1 },
+  gym: { hair: 'spiky', hc: '#2a2220', top: '#c98f66', legs: '#33415f', acc: ['tank', 'towel'], skin: 2 },
+  shabu: { hair: 'short', hc: '#241c1a', top: '#2b2527', legs: '#3a3436', acc: ['kenji', 'blackhat'], prop: 'meat' },
+  bowling: { hair: 'side', back: 'bob', hc: '#4a2c3f', top: '#7a63c8', legs: '#2d3a78', acc: ['polo'], prop: 'ball', skin: 1 },
 };
 export const REGULARS = {
   mint: { hair: 'fringe', back: 'tails', top: '#fffaf0', legs: '#34466e', skirt: 1, prop: 'book' },
@@ -167,6 +176,9 @@ const ICON = {
   it: '<path d="M11 3h18v34H11z" fill="#2b3a44"/><path d="M13 7h14v24H13z" fill="#7fc6d8"/><path d="M16 12h3v3h-3zM21 12h3v3h-3zM16 18h3v3h-3z" fill="#fff"/><circle cx="20" cy="34" r="1.500" fill="#fff"/>',
   tutor: '<path d="M3 7h34v22H3z" fill="#3f6f5b" stroke="#a8693c" stroke-width="2.400"/><text x="20" y="23" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1+1</text><path d="M10 30l-3 8M30 30l3 8" stroke="#a8693c" stroke-width="2.400"/>',
   market: '<path d="M3 7h6l4 19h18l4-14H11" fill="none" stroke="#3f8a5b" stroke-width="3"/><path d="M13 13h20l-3 10H15z" fill="#f0c04c"/><circle cx="16" cy="32" r="3.500"/><circle cx="28" cy="32" r="3.500"/>',
+  gym: '<path d="M11 17h18v6H11z" fill="#8fa3ad"/><path d="M6 10h6v20H6zM28 10h6v20h-6z" fill="#2f9fbd"/><path d="M2 14h4v12H2zM34 14h4v12h-4z" fill="#1f6380"/>',
+  shabu: '<path d="M5 19h30l-4 15H9z" fill="#2c2a2d"/><path d="M4 19q16-8 32 0-16 7-32 0z" fill="#e4653d"/><path d="M20 15q13 0 16 4-5 4-16 4z" fill="#f7dfae"/><path d="M14 12q-4-4 0-8M24 12q-4-4 0-8" fill="none" stroke="#8a7d70" stroke-width="2"/>',
+  bowling: '<path d="M27 37q-5-9 0-17-3-12 3-12t3 12q5 8 0 17z" fill="#fff" stroke="#231A14" stroke-width="1.4"/><path d="M26.500 18h7v3h-7z" fill="#e4473d"/><circle cx="14" cy="26" r="11" fill="#6d58a6"/><circle cx="11" cy="20" r="1.700"/><circle cx="16" cy="19" r="1.700"/><circle cx="15" cy="24" r="1.700"/>',
 };
 export const shopIcon = id => `<svg class="icon" viewBox="0 0 40 40" aria-hidden="true">${ICON[id]}</svg>`;
 export const CAT = { food: ['#f7d9ae', '#d95f43'], fashion: ['#f3d3da', '#a84370'], fun: ['#d8d0ec', '#5f4d9a'], know: ['#cfe4d6', '#2f7762'] };

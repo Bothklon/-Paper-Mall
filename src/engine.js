@@ -154,6 +154,8 @@ export function createEngine(data) {
     return combos.filter(c => c.shops.every(i => ids.has(i)));
   }
   const activeCombos = s => builtFloors(s).flatMap(f => floorCombos(s, f).map(c => ({ floor: f, combo: c })));
+  // โบนัสคงที่ต่อเทิร์น (เรตติ้ง, Fever) นับครั้งเดียวต่อชื่อคอมโบ แม้ติดหลายชั้น
+  const uniqueCombos = s => [...new Set(activeCombos(s).map(a => a.combo))];
 
   // ปัญหาที่ร้าน x กำลังโดน
   function troubles(s, x) {
@@ -204,7 +206,7 @@ export function createEngine(data) {
   // ---------- รายได้ร้าน ----------
   const rentOf = (s, x) => {
     let n = S[x.id].rent * [0, 1, 1.15, 1.3][x.level];
-    for (const c of floorCombos(s, x.floor)) n *= c.fx.rentMul || 1;
+    n *= Math.max(1, ...floorCombos(s, x.floor).map(c => c.fx.rentMul || 1)); // คอมโบค่าเช่าไม่คูณซ้อน ใช้ตัวสูงสุด
     return Math.round(n);
   };
   function gpOf(s, x, t = traffic(s)) {
@@ -241,7 +243,7 @@ export function createEngine(data) {
     if (act.some(a => a.combo.fx.feverMul)) n *= 1.5;
     if (calendar(s.turn).season === 'winter') n *= 1.25;
     if (has5(s, 'ball')) n *= 1.1;
-    return n;
+    return n + uniqueCombos(s).reduce((m, c) => m + (c.fx.fever || 0), 0);
   }
   function mood(s, x, t = traffic(s)) {
     if (troubles(s, x).some(p => p.kind !== 'price') || x.bad >= 3) return 'angry';
@@ -478,7 +480,7 @@ export function createEngine(data) {
     s.cash += rep.gp; y.gp += rep.gp; y.traffic += t.total; y.turns++; s.visitors += t.total;
     // 2) เรตติ้งและ Fever
     if (!s.feverOn) s.fever = clamp(s.fever + feverGain(s), 0, 100);
-    for (const { combo } of activeCombos(s)) if (combo.fx.rating) bump(s, combo.fx.rating);
+    for (const c of uniqueCombos(s)) if (c.fx.rating) bump(s, c.fx.rating);
     if (s.event) { const e = EV[s.event].fx; if (e.rating) bump(s, e.rating); if (e.fever) s.fever = clamp(s.fever + e.fever, 0, 100); }
     // 3) ความพอใจร้าน (ประเมินพร้อมกันทุกร้านก่อนมีใครย้ายออก)
     for (const { x, p } of s.shops.map(x => ({ x, p: troubles(s, x) }))) {

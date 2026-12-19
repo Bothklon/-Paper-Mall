@@ -6,6 +6,7 @@ import food from './scenes-food.js';
 import fashion from './scenes-fashion.js';
 import fun from './scenes-fun.js';
 import know from './scenes-know.js';
+import anchor from './scenes-anchor.js';
 
 export const CELL = { w: 148, h: 102 };
 // ตัวละคร: จุด 0,0 ของกลุ่ม .who อยู่กึ่งกลางเท้า จึงโยกจากพื้นเสมอ
@@ -15,7 +16,7 @@ const who = (look, mood, x, y, s, seed, cls) => {
 };
 // w = 298 คือร้านสองล็อก, gx = ตำแหน่งลูกค้า
 const SCENES = {
-  ...food, ...fashion, ...fun, ...know,
+  ...food, ...fashion, ...fun, ...know, ...anchor,
   cafe: {
     sign: 'คาเฟ่', signW: 70, color: '#8f4a2b',
     back: () => room('#dfc7a6', '#b59473', '#e9d8ba', '#c9b08a') + l('M14 69v16M32 69v16M50 69v16M68 69v16M86 69v16M104 69v16M122 69v16', '#9c7b5b', 1)
@@ -74,9 +75,11 @@ export const hasScene = id => id in SCENES;
 /* opt: level 1-3 · mood main|happy|angry|sleepy · guests = รายการชุดลูกค้า 0-3 · uid ใช้เหลื่อมจังหวะ · smell = กำลังโดนกลิ่นกวน */
 export function shopScene(id, { level = 1, mood = 'main', guests = [], uid = 1, smell = false } = {}) {
   const c = SCENES[id], state = { happy: 'bounce', angry: 'annoyed', sleepy: 'quiet' }[mood] || 'idle';
+  // ร้านใหญ่มีลูกค้าใช้บริการเพิ่มอีก 1-2 คน รวมสูงสุด 5
+  const crew = (c.crew || []).slice(0, [0, 1, 2, 2][Math.min(3, guests.length)]).map(([x, y, s, look], i) => who(look, mood === 'happy' ? 'happy' : 'main', x, y, s, uid * 5 + i + 2, 'guest')).join('');
   return `<g class="shop ${state}" data-shop="${id}" data-lv="${level}">
 <g class="layer-back">${c.back()}</g>
-<g class="layer-mid">${who(OWNERS[id], mood, 24, 91, .36, uid, 'owner')}${c.mid()}</g>
+<g class="layer-mid">${who(OWNERS[id], mood, 24, c.oy || 91, c.os || .36, uid, 'owner')}${c.mid()}${crew}${c.over?.() || ''}</g>
 <g class="layer-front">${c.fx()}${glass(c.w)}${guests.slice(0, 3).map((p, i) => who(p, mood === 'happy' ? 'happy' : 'main', c.gx ? c.gx[i] : 86 + i * 23, 99 + i % 2, .335, uid * 3 + i + 1, 'guest')).join('')}${smell ? g('stink', at(8, 82, 1.5, smoke(0, 0, 3, '#c2ad4e')) + at(58, 58, 1.5, smoke(0, 0, 2, '#c2ad4e'))) : ''}${c.front()}${sign(c.sign, c.color, c.signW, c.w, c.fit)}${mood === 'sleepy' ? '<text class="zz" x="40" y="46" font-size="13" font-weight="800" fill="#3c5f86" stroke="#fffdf7" stroke-width="3" paint-order="stroke">z z</text>' : ''}</g></g>`;
 }
 

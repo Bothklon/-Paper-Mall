@@ -1,4 +1,4 @@
-# เจ้าของห้าง (Mall Tycoon) v0.2
+# เจ้าของห้าง (Mall Tycoon) v0.3
 
 เกมบริหารห้างแนวตั้งบนมือถือ กู้ห้างเก่า 1 ดาวให้ถึง 3 ดาวใน 72 เทิร์น แล้วลุยต่อถึง 5 ดาว
 เขียนด้วย Vanilla JS (ES Modules) ไม่มีขั้นตอน build เปิดบน GitHub Pages ได้ตรงๆ
@@ -27,8 +27,8 @@ npm start
 - `src/engine.js` กติกาทั้งหมด ไม่แตะหน้าจอ ตัวแปรสมดุลอยู่ใน `TUNE`
 - `src/ui.js` หน้าจอและการกด
 - `src/art.js` ตึก ตัวละคร และภาพร้านชั่วคราวฐาน V4
-- `src/shop-scenes.js` + `src/motion.css` ฉากร้านจริง 3 เลเยอร์ Lv.1-3 ครบ 24 ร้าน
+- `src/shop-scenes.js` + `src/motion.css` ฉากร้านจริง 3 เลเยอร์ Lv.1-3 ครบ 27 ร้าน
 - `src/scene-kit.js` + `src/scenes-*.js` ชุดวาดกลางและฉากแยกตามหมวด ดูครบทุกร้านได้ที่ `gold-standard.html`
 - `src/paper.css` หน้าตา
 
-v0.2 ยังไม่มีเสียง
+v0.3 ยังไม่มีเสียง

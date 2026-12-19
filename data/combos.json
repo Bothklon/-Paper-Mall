@@ -6,5 +6,7 @@
 {"id":"family","name":"โซนครอบครัววันหยุด","shops":["market","toys","foodcourt"],"fx":{"traffic":15},"text":"Traffic ฐาน +15/เทิร์น","wing":true},
 {"id":"luxury","name":"โซนพักผ่อนหรู","shops":["spa","clinic","perfume"],"fx":{"rentMul":1.3},"text":"ค่าเช่าชั้นนี้ +30%"},
 {"id":"movie","name":"โซนดูหนังกินข้าว","shops":["cinema","fastfood","dessert"],"fx":{"gpMul":1.3,"rating":1},"text":"GP ทั้งชั้น +30% · เรตติ้ง +1/เทิร์น","wing":true},
-{"id":"study","name":"โซนเด็กเรียน","shops":["tutor","stationery","copy"],"fx":{"schoolGpMul":1.4},"text":"หน้าเปิดเทอม GP +40%"}
+{"id":"study","name":"โซนเด็กเรียน","shops":["tutor","stationery","copy"],"fx":{"schoolGpMul":1.4},"text":"หน้าเปิดเทอม GP +40%"},
+{"id":"healthy","name":"โซนสายเฮลท์ตี้","shops":["gym","spa","cafe"],"fx":{"rating":2,"rentMul":1.25},"text":"เรตติ้ง +2/เทิร์น · ค่าเช่าชั้นนี้ +25%","wing":true},
+{"id":"party","name":"โซนปาร์ตี้สุดเหวี่ยง","shops":["bowling","shabu","arcade"],"fx":{"fever":5,"gpMul":1.3},"text":"Fever +5%/เทิร์น · GP ทั้งชั้น +30%","wing":true}
 ]

@@ -1,6 +1,6 @@
 {
 "atrium":[
-{"id":"foodfair","name":"ตลาดนัดของกิน","cost":2000,"text":"Traffic +25 · อาหาร GP +30%","fx":{"traffic":25,"shops":["boba","cafe","bakery","fastfood","dessert","foodcourt","bbq"],"mul":1.3}},
+{"id":"foodfair","name":"ตลาดนัดของกิน","cost":2000,"text":"Traffic +25 · อาหาร GP +30%","fx":{"traffic":25,"shops":["boba","cafe","bakery","fastfood","dessert","foodcourt","bbq","shabu"],"mul":1.3}},
 {"id":"bookfair","name":"งานสัปดาห์หนังสือ","cost":2500,"text":"เรตติ้ง +4 · หนังสือ/กวดวิชา GP +40%","fx":{"rating":4,"shops":["books","tutor"],"mul":1.4}},
 {"id":"concert","name":"มินิคอนเสิร์ต","cost":5000,"text":"Traffic +50 · Fever +35% · เสียงดังถึงชั้น 2","fx":{"traffic":50,"fever":35,"noise":"F2"}},
 {"id":"petfair","name":"งานสัตว์เลี้ยงสายมู","cost":3000,"text":"Traffic +30 คนกลุ่มใหม่","fx":{"traffic":30}}

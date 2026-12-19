@@ -102,6 +102,14 @@ try {
   // ร้านต้นแบบ 3 ร้าน ครบ 3 เลเวล บนจอ 360 และ 390
   const gold = structuredClone(moods); gold.shops = ['cafe', 'bbq', 'clothes'].flatMap((i, a) => ['F1', 'F2', 'F3'].map((floor, l) => ({ uid: a * 3 + l + 1, id: i, floor, slot: a, level: l + 1, bad: 0, age: 1, earned: 0, last: 0 }))); gold.floors.F3 = 1; gold.star = 3; gold.rating = 90;
   await motion('reduce'); for (const w of [360, 390]) { await size(w, 780); await open(gold); await click('[data-act=continue]'); check(await ev('document.querySelectorAll(".shop").length') === 9, 'ฉากร้านต้นแบบไม่ครบ'); await audit(`ต้นแบบ ${w}`); await shot(`16-gold-${w}`); }
+  // ร้านใหญ่ v0.3 ติดคอมโบบนชั้นที่ต่อปีกแล้ว
+  const anchor = structuredClone(gold); anchor.star = 4; anchor.floors = { F1: { wing: true, fix: {} }, F2: { wing: true, fix: {} } };
+  anchor.shops = [['bowling', 'F2', 0], ['shabu', 'F2', 2], ['arcade', 'F2', 4], ['gym', 'F1', 0], ['spa', 'F1', 2], ['cafe', 'F1', 3]].map(([i, floor, slot], n) => ({ uid: n + 1, id: i, floor, slot, level: n % 3 + 1, bad: 0, age: 1, earned: 0, last: 0 }));
+  for (const w of [360, 390]) { await size(w, 780); await open(anchor); await click('[data-act=continue]'); check(await ev('document.querySelectorAll(".slot[data-uid] .glint").length') === 6, 'ร้านใหญ่ไม่ติดคอมโบครบ 6 ร้าน'); await audit(`ร้านใหญ่ ${w}`); await shot(`18-anchor-${w}`); }
+  // จุดสูงสุดของท่าเด้ง หัวเจ้าของร้านใหญ่ต้องไม่เกินขอบล่างกันสาด (ฟิตเนสเป็นคานบาง y 18)
+  await motion('no-preference'); const tops = await ev(`[...document.querySelectorAll('.shop.bounce')].filter(e=>['gym','shabu','bowling'].includes(e.dataset.shop)).map(e=>{const o=e.querySelector('.owner'),a=o.getAnimations()[0],c=a.effect.getComputedTiming();a.pause();a.currentTime=c.delay+c.duration*20.5;const m=e.getScreenCTM();return[e.dataset.shop,+((o.getBoundingClientRect().top-m.f)/m.d).toFixed(1)]})`);
+  console.log('หัวเจ้าของร้านตอนเด้งสูงสุด', tops.join(' ')); check(tops.length === 3, 'วัดท่าเด้งไม่ครบ'); tops.forEach(([n, y]) => check(y >= (n === 'gym' ? 18 : 30), `หัวแตะป้าย ${n} ${y}`)); await shot('18-anchor-bounce'); await motion('reduce');
+  await click('.slot[data-uid]'); await audit('แผ่นร้านใหญ่'); await shot('18-anchor-sheet'); await click('[data-act=close]');
   // โลโก้เลเวล 3 ดาวคอมโบ ป้ายเตือน และโคมไฟต้องไม่ทับกัน ทั้งตอนมีและไม่มีป้ายเตือน
   const full = structuredClone(gold); full.shops = [['books', 'cafe', 'bakery'], ['bbq', 'boba', 'dessert'], ['clothes', 'shoes', 'nails']].flatMap((row, l) => row.map((i, slot) => ({ uid: l * 3 + slot + 1, id: i, floor: 'F' + (l + 1), slot, level: 3, bad: 0, age: 1, earned: 0, last: 0 })));
   for (const bad of [0, 3]) {
