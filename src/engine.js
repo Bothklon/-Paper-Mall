@@ -10,13 +10,17 @@ export const SEASONS = {
   rain: { name: 'หน้าฝน', text: 'คนจากประตูหน้า -20%', traffic: 1 },
   school: { name: 'เปิดเทอม', text: 'หนังสือ/เครื่องเขียน/กวดวิชา +20% · อีเวนต์ลด 15%', traffic: 1, shops: ['books', 'stationery', 'tutor'] },
 };
-const RIVALS = [
-  ['ตลาดนัดติดแอร์', 8000, 12000, 16000], ['เซ็นทรัลซอยลึก', 14000, 20000, 26000],
-  ['พารากอนชานเมือง', 22000, 32000, 42000], ['เมกะมอลล์แลนด์มาร์ก', 30000, 45000, 60000],
+export const RIVALS = [
+  ['ตลาดนัดติดแอร์', 8000, 16000, 20000], ['เซ็นทรัลซอยลึก', 14000, 30000, 42000],
+  ['พารากอนชานเมือง', 22000, 50000, 70000], ['เมกะมอลล์แลนด์มาร์ก', 32000, 80000, 106000],
 ];
+// ราคาของเรื่องวุ่นในห้างคูณตามดาว: 1 ดาวไม่ล้ม 5 ดาวต้องคิดหนัก
+export const STAR_SCALE = [0, 1, 1.5, 2.5, 4, 6];
 const PRIZES = [null, { cash: 20000, rating: 10 }, { cash: 12000, rating: 6 }, { cash: 6000, rating: 3 }];
 // ค่าที่เอกสารไม่ได้ระบุตัวเลขไว้ รวมไว้ที่เดียวเพื่อปรับสมดุล
-export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, earlyOfferRating: 50, wingStar: 2 };
+export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, earlyOfferRating: 50, wingStar: 2, dramaRest: 8, eventRest: 2, helpOdds: 0.6,
+  // ค่าดูแลตึกรายเดือน เริ่มที่ 3 ดาว: ค่าคงที่ต่อชั้น + สัดส่วนของยอดทั้งเดือน (GP + ค่าเช่า) และชั้นที่เกิน upkeepFree บวกสัดส่วนเพิ่ม
+  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.5], upkeepFree: 3, upkeepFloor: 0.06 };
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -35,7 +39,7 @@ export function dateText(turn) {
 
 export function createEngine(data) {
   const { shops, combos, regulars, upgrades, events } = data;
-  const index = list => Object.fromEntries(list.map(x => [x.id, x]));
+  const index = list => Object.assign(Object.create(null), Object.fromEntries(list.map(x => [x.id, x]))); // ไม่มี prototype ชื่ออย่าง constructor จึงไม่หลุดการตรวจ
   const S = index(shops), C = index(combos), R = index(regulars), U = index(upgrades.items), EV = index(events.atrium), D = index(events.dramas);
 
   // ---------- สุ่มแบบมี seed: โหลดเซฟแล้วได้ผลเดิม ----------
@@ -60,7 +64,8 @@ export function createEngine(data) {
       tray: [], event: null, temp: [], requests: [], nextRequest: 2, cleared: 0,
       regulars: Object.fromEntries(regulars.map(r => [r.id, 0])), perksDone: [],
       combosFound: combosFound.filter(id => C[id]), negTurns: 0, drama: null, lastDrama: null,
-      yearStats: newYear(), totalScore: 0, champion: false, trophies: [], ended: null, endless: false, visitors: 0,
+      yearStats: newYear(), totalScore: 0, champion: false, trophies: [], ended: null, endless: false, visitors: 0, monthGp: 0, careStar: 2, // careStar = ขั้นค่าดูแลตึก ไล่ตามดาวเดือนละขั้น
+      scene: null, dramaLog: {}, calm: {}, mods: [], eventLog: {}, plazaOff: 0, // ฉากของเรื่องวุ่น / เทิร์นที่เกิดล่าสุด / กันเรื่องเดิมถึงเทิร์นไหน / ผลชั่วคราว / กิจกรรมที่เพิ่งจัด / เทิร์นที่ลานปิด
     };
     fillTray(s);
     return s;
@@ -72,15 +77,18 @@ export function createEngine(data) {
     const s = newGame({ seed: 1 });
     const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
     const list = v => (Array.isArray(v) ? v : []);
+    const known = (map, id) => typeof id === 'string' && !!map[id];
+    const money = (v, d) => clamp(Math.round(num(v, d)), -1e12, 1e12);
     const int = (v, d, a, z) => clamp(Math.floor(num(v, d)), a, z);
     s.name = String(raw.name || s.name).slice(0, 24);
     s.rng = num(raw.rng, 1) >>> 0;
     s.turn = int(raw.turn, 1, 1, 99999);
-    s.cash = Math.round(num(raw.cash, 12000));
+    s.cash = money(raw.cash, 12000);
     s.rating = clamp(num(raw.rating, 45), 0, 100);
     s.fever = clamp(num(raw.fever, 0), 0, 100);
     s.star = int(raw.star, 1, 1, 5);
-    for (const k of ['negTurns', 'cleared', 'totalScore', 'visitors']) s[k] = Math.max(0, Math.round(num(raw[k], 0)));
+    s.careStar = Math.min(int(raw.careStar, 2, 2, 5), Math.max(2, s.star));
+    for (const k of ['negTurns', 'cleared', 'totalScore', 'visitors', 'monthGp']) s[k] = Math.max(0, money(raw[k], 0));
     s.nextRequest = int(raw.nextRequest, s.turn + 1, 1, 1e6);
     for (const k of ['feverOn', 'roof', 'champion', 'endless']) s[k] = raw[k] === true;
     const rf = obj(raw.floors);
@@ -93,30 +101,48 @@ export function createEngine(data) {
     }
     s.escalators = {};
     for (const f of ORDER) if (s.floors[f] && ['ok', 'broken'].includes(obj(raw.escalators)[f])) s.escalators[f] = raw.escalators[f];
-    s.owned = [...new Set(list(raw.owned).filter(id => U[id]))];
-    s.combosFound = [...new Set(list(raw.combosFound).filter(id => C[id]))];
-    s.perksDone = [...new Set(list(raw.perksDone).filter(id => R[id]))];
+    s.owned = [...new Set(list(raw.owned).filter(id => known(U, id)))];
+    s.combosFound = [...new Set(list(raw.combosFound).filter(id => known(C, id)))];
+    s.perksDone = [...new Set(list(raw.perksDone).filter(id => known(R, id)))];
     s.regulars = Object.fromEntries(regulars.map(r => [r.id, clamp(num(obj(raw.regulars)[r.id], 0), 0, 999)]));
     s.shops = [];
     let uid = 1;
+    const uids = new Map();
     for (const x of list(raw.shops)) {
-      if (!x || !S[x.id] || !s.floors[x.floor] || !fits(s, x.id, x.floor, x.slot)) continue;
-      s.shops.push({ uid: uid++, id: x.id, floor: x.floor, slot: x.slot, level: int(x.level, 1, 1, 3), bad: int(x.bad, 0, 0, 4), age: int(x.age, 0, 0, 1e6), earned: num(x.earned, 0), last: num(x.last, 0) });
+      if (!x || !known(S, x.id) || !ORDER.includes(x.floor) || !fits(s, x.id, x.floor, x.slot)) continue;
+      uids.set(x.uid, uid);
+      s.shops.push({ uid: uid++, id: x.id, floor: x.floor, slot: x.slot, level: int(x.level, 1, 1, 3), bad: int(x.bad, 0, 0, 4), age: int(x.age, 0, 0, 1e6), earned: money(x.earned, 0), last: money(x.last, 0) });
     }
     s.nextUid = uid;
-    s.tray = list(raw.tray).filter(id => S[id]);
-    s.event = EV[raw.event] ? raw.event : null;
-    s.drama = D[raw.drama] ? raw.drama : null;
-    s.lastDrama = D[raw.lastDrama] ? raw.lastDrama : null;
-    s.temp = list(raw.temp).filter(x => x && Number.isFinite(x.amount) && Number.isFinite(x.turns) && x.turns > 0).map(x => ({ amount: x.amount, turns: x.turns }));
-    s.requests = list(raw.requests).filter(q => q && R[q.who] && S[q.shop] && Number.isFinite(q.until)).map(q => ({ who: q.who, shop: q.shop, until: q.until }));
+    s.tray = list(raw.tray).filter(id => known(S, id));
+    s.event = known(EV, raw.event) ? raw.event : null;
+    s.drama = known(D, raw.drama) ? raw.drama : null;
+    s.lastDrama = known(D, raw.lastDrama) ? raw.lastDrama : null;
+    const log = (v, map, max) => Object.fromEntries(Object.entries(obj(v)).filter(([k]) => known(map, k)).map(([k, n]) => [k, int(n, 0, 0, max)]));
+    s.dramaLog = log(raw.dramaLog, D, s.turn);
+    if (s.lastDrama) s.dramaLog[s.lastDrama] ??= s.turn;
+    s.calm = log(raw.calm, D, s.turn + 10);
+    s.eventLog = log(raw.eventLog, EV, s.turn);
+    if (s.event) s.eventLog[s.event] = s.turn;
+    s.plazaOff = int(raw.plazaOff, 0, 0, s.turn + 1);
+    s.mods = list(raw.mods).filter(m => m && ['gp', 'people', 'rent'].includes(m.kind) && Number.isFinite(m.from) && Number.isFinite(m.to) && (!m.floor || (ORDER.includes(m.floor) && s.floors[m.floor])) && (!m.uid || uids.has(m.uid))).slice(0, 40)
+      .map(m => ({ kind: m.kind, mul: clamp(num(m.mul, 1), 0, 3), add: clamp(num(m.add, 0), -99, 99), floor: m.floor ? String(m.floor) : '', uid: m.uid ? uids.get(m.uid) : 0, from: int(m.from, s.turn, 1, s.turn + 1), to: int(m.to, s.turn, 1, s.turn + 2) }));
+    if (s.drama) { // ฉากต้องตรงกับตึกจริง ถ้าไม่ตรงใช้ฉากแรกที่เข้าเงื่อนไข
+      const was = { ...obj(raw.scene) };
+      if (was.uid) was.uid = uids.get(was.uid); if (was.uidB) was.uidB = uids.get(was.uidB);
+      const all = places(s, D[s.drama]);
+      s.scene = all.find(p => Object.entries(p).every(([k, v]) => was[k] === v)) || all[0] || null;
+      if (!s.scene) s.drama = null;
+    }
+    s.temp = list(raw.temp).filter(x => x && Number.isFinite(x.amount) && Number.isFinite(x.turns) && x.turns > 0).map(x => ({ amount: clamp(x.amount, -999, 999), turns: x.turns }));
+    s.requests = list(raw.requests).filter(q => q && known(R, q.who) && known(S, q.shop) && Number.isFinite(q.until)).map(q => ({ who: q.who, shop: q.shop, until: q.until }));
     const y = obj(raw.yearStats);
     s.yearStats = newYear();
-    for (const k of ['rent', 'gp', 'bills', 'other', 'invest', 'traffic', 'turns']) s.yearStats[k] = num(y[k], 0);
-    for (const [k, v] of Object.entries(obj(y.byShop))) if (S[k]) s.yearStats.byShop[k] = num(v, 0);
+    for (const k of ['rent', 'gp', 'bills', 'other', 'invest', 'traffic', 'turns']) s.yearStats[k] = money(y[k], 0);
+    for (const [k, v] of Object.entries(obj(y.byShop))) if (known(S, k)) s.yearStats.byShop[k] = money(v, 0);
     s.trophies = list(raw.trophies).filter(t => t && Number.isFinite(t.year) && Number.isFinite(t.rank)).map(t => ({ year: t.year, rank: t.rank }));
     const e = raw.ended;
-    s.ended = e && typeof e === 'object' ? { win: e.win === true, reason: String(e.reason || ''), title: String(e.title || ''), score: num(e.score, 0), canEndless: e.canEndless === true } : null;
+    s.ended = e && typeof e === 'object' ? { win: e.win === true, reason: String(e.reason || '').slice(0, 120), title: String(e.title || '').slice(0, 60), score: money(e.score, 0), canEndless: e.canEndless === true } : null;
     return s;
   }
   const hash = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
@@ -157,6 +183,28 @@ export function createEngine(data) {
   // โบนัสคงที่ต่อเทิร์น (เรตติ้ง, Fever) นับครั้งเดียวต่อชื่อคอมโบ แม้ติดหลายชั้น
   const uniqueCombos = s => [...new Set(activeCombos(s).map(a => a.combo))];
 
+  // ร้านนี้ไปต่อคอมโบชั้นไหนได้บ้าง: มีเพื่อนร่วมสูตรอยู่แล้ว และที่พอใส่ตัวที่ขาดครบ
+  // swap = ที่ว่างไม่พอ ต้องเปลี่ยนร้านที่ไม่ได้อยู่ในคอมโบไหนออก (ร้านเหล่านั้นอยู่ใน out)
+  function comboHints(s, id) {
+    const tips = [];
+    for (const f of builtFloors(s)) {
+      const here = s.shops.filter(x => x.floor === f), on = new Set(here.map(x => x.id));
+      if (on.has(id)) continue;
+      const width = list => list.reduce((n, i) => n + S[i].size, 0), free = slotCount(s, f) - width(here.map(x => x.id)), locked = new Set(floorCombos(s, f).flatMap(c => c.shops));
+      const fit = Array.from({ length: slotCount(s, f) }, (_, i) => i).some(i => fits(s, id, f, i));
+      for (const c of combos) {
+        const miss = c.shops.filter(i => !on.has(i)), out = here.filter(x => !locked.has(x.id) && !c.shops.includes(x.id));
+        if (!c.shops.includes(id) || miss.length === c.shops.length || width(miss) > free + width(out.map(x => x.id))) continue;
+        tips.push({ floor: f, combo: c, left: miss.length - 1, swap: !fit || width(miss) > free, out: out.map(x => x.uid) });
+      }
+    }
+    return tips.sort((a, b) => a.swap - b.swap || a.left - b.left);
+  }
+
+  // ผลของกิจกรรมที่จองไว้ จัดถูกฤดูได้ผลแรงขึ้นตาม hot
+  const inSeason = (s, id) => EV[id].season === calendar(s.turn).season;
+  const eventFx = s => (s.event ? { ...EV[s.event].fx, ...(inSeason(s, s.event) ? EV[s.event].hot : {}) } : {});
+
   // ปัญหาที่ร้าน x กำลังโดน
   function troubles(s, x) {
     const me = S[x.id], mine = cells(x), out = [];
@@ -169,9 +217,14 @@ export function createEngine(data) {
       if (me.tags.includes('hatesSound') && them.tags.includes('sound') && (side || (o.floor === above(s, x.floor) && overlap(o))) && !hasFix(s, x, 'sound') && !hasFix(s, o, 'sound')) out.push({ kind: 'sound', from: o.uid });
       if (o.id === x.id && side) out.push({ kind: 'price', from: o.uid });
     }
-    if (s.event && EV[s.event].fx.noise === x.floor && me.tags.includes('hatesSound') && !hasFix(s, x, 'sound')) out.push({ kind: 'sound', from: 0 });
+    if (s.event && eventFx(s).noise === x.floor && me.tags.includes('hatesSound') && !hasFix(s, x, 'sound')) out.push({ kind: 'sound', from: 0 });
     return out;
   }
+
+  // ---------- ผลชั่วคราวจากเรื่องวุ่นในห้าง ----------
+  const liveMods = (s, kind, f = '', uid = 0) => s.mods.filter(m => m.kind === kind && m.from <= s.turn && s.turn <= m.to && (m.uid ? m.uid === uid : m.floor === f));
+  const mulOf = list => list.reduce((n, m) => n * m.mul, 1);
+  const shopMods = (s, x, kind = 'gp') => [...liveMods(s, kind), ...liveMods(s, kind, x.floor), ...liveMods(s, kind, '-', x.uid)];
 
   // ---------- การไหลของคน ----------
   const sumFx = (s, key) => s.owned.reduce((n, id) => n + (U[id].fx[key] || 0), 0);
@@ -181,11 +234,12 @@ export function createEngine(data) {
     for (const id of s.owned) { const u = U[id].fx; if (u.traffic) groups[u.who] += u.traffic; }
     for (const r of regulars) if (r.perk.groupTraffic && has5(s, r.id)) groups[r.group] += r.perk.groupTraffic;
     if (activeCombos(s).some(a => a.combo.fx.traffic)) groups.family += C.family.fx.traffic;
-    if (s.event) groups.family += EV[s.event].fx.traffic || 0;
+    if (s.event) groups.family += eventFx(s).traffic || 0;
     let door = Object.values(groups).reduce((a, b) => a + b, 0);
-    for (const t of s.temp) door += t.amount;
-    door = Math.max(0, door) * sea.traffic * (cal.season === 'rain' ? 0.8 : 1);
-    const train = s.floors.B1 ? sumFx(s, 'train') * sea.traffic : 0, heli = s.roof ? sumFx(s, 'heli') * sea.traffic : 0;
+    const wide = liveMods(s, 'people'), buzz = mulOf(wide);
+    for (const t of [...s.temp, ...wide.map(m => ({ amount: m.add }))]) door += t.amount;
+    door = Math.max(0, door) * sea.traffic * (cal.season === 'rain' ? 0.8 : 1) * buzz;
+    const train = s.floors.B1 ? sumFx(s, 'train') * sea.traffic * buzz : 0, heli = s.roof ? sumFx(s, 'heli') * sea.traffic * buzz : 0;
     groups.worker += train; groups.vip += heli;
     const keep = low => (has(s, 'lift') ? 0.95 : s.escalators[low] === 'ok' ? 0.9 : 0.75);
     const spread = (n, from, to) => {
@@ -198,7 +252,9 @@ export function createEngine(data) {
       let n = spread(door, 'F1', f) + (train ? spread(train, 'B1', f) : 0) + (heli ? spread(heli * (has(s, 'lift') ? 0.95 : 0.75), top, f) : 0);
       if (s.shops.some(x => x.floor === f && S[x.id].tags.includes('anchor'))) n *= 1.25;
       for (const c of floorCombos(s, f)) n *= c.fx.floorTraffic || 1;
-      byFloor[f] = Math.min(999, Math.round(n));
+      const here = liveMods(s, 'people', f);
+      n = n * mulOf(here) + here.reduce((k, m) => k + m.add, 0);
+      byFloor[f] = clamp(Math.round(n), 0, 999);
     }
     return { total: Math.min(999, Math.round(door + train + heli)), byFloor, groups };
   }
@@ -207,7 +263,7 @@ export function createEngine(data) {
   const rentOf = (s, x) => {
     let n = S[x.id].rent * [0, 1, 1.15, 1.3][x.level];
     n *= Math.max(1, ...floorCombos(s, x.floor).map(c => c.fx.rentMul || 1)); // คอมโบค่าเช่าไม่คูณซ้อน ใช้ตัวสูงสุด
-    return Math.round(n);
+    return Math.round(n * mulOf(shopMods(s, x, 'rent')));
   };
   function gpOf(s, x, t = traffic(s)) {
     const d = S[x.id], cal = calendar(s.turn), sea = SEASONS[cal.season], vip = d.groups.includes('vip');
@@ -219,13 +275,14 @@ export function createEngine(data) {
     }
     if (cal.season === 'winter' || sea.shops?.includes(x.id)) mul *= 1.2;
     if (d.peak.includes(cal.season)) mul *= TUNE.peakMul;
-    const ev = s.event && EV[s.event].fx;
-    if (ev?.shops?.includes(x.id)) mul *= ev.mul;
+    const ev = eventFx(s);
+    if (ev.shops?.includes(x.id) || d.groups.includes(ev.group)) mul *= ev.mul;
     for (const r of regulars) if (has5(s, r.id)) {
       if (r.perk.catGp?.[0] === d.cat) mul *= r.perk.catGp[1];
       if (r.perk.vipSpend && vip) spend *= r.perk.vipSpend;
     }
     if (s.feverOn) mul *= 2;
+    mul *= mulOf(shopMods(s, x));
     const kinds = new Set(troubles(s, x).map(p => p.kind));
     if (kinds.has('smell')) mul *= 0.7;
     if (kinds.has('sound')) mul *= 0.7;
@@ -237,6 +294,15 @@ export function createEngine(data) {
     const n = 1500 + 500 * (builtFloors(s).length + (s.roof ? 1 : 0)) + 200 * used;
     return Math.round(n * (calendar(s.turn).season === 'summer' ? 1.2 : 1) * (has(s, 'aircon') ? 0.8 : 1));
   }
+  // ค่าดูแลตึกตามดาวและจำนวนชั้น คิดจากยอดจริงของเดือน ตอนคาดการณ์ใช้ยอดที่เก็บแล้ว + เทิร์นที่เหลือ
+  function monthSales(s) {
+    const t = traffic(s), gp = s.shops.reduce((n, x) => n + gpOf(s, x, t), 0);
+    return s.monthGp + gp * (calendar(s.turn).late ? 1 : 2) + s.shops.reduce((n, x) => n + rentOf(s, x), 0);
+  }
+  function upkeepOf(s, sales = monthSales(s), step = s.careStar) {
+    const n = builtFloors(s).length + (s.roof ? 1 : 0), rate = TUNE.upkeepRate[step];
+    return rate ? Math.round(TUNE.upkeepFlat[step] * n + sales * (rate + TUNE.upkeepFloor * Math.max(0, n - TUNE.upkeepFree))) : 0;
+  }
   function feverGain(s) {
     const act = activeCombos(s), calm = s.shops.filter(x => !troubles(s, x).length).length;
     let n = TUNE.feverBase + calm * TUNE.feverPerShop + act.length * TUNE.feverPerCombo;
@@ -247,8 +313,10 @@ export function createEngine(data) {
   }
   function mood(s, x, t = traffic(s)) {
     if (troubles(s, x).some(p => p.kind !== 'price') || x.bad >= 3) return 'angry';
+    const own = mulOf(shopMods(s, x).filter(m => m.uid || m.floor));
+    if (own < 1) return 'angry';
     if (t.byFloor[x.floor] < TUNE.quiet) return 'sleepy';
-    return s.feverOn || floorCombos(s, x.floor).some(c => c.shops.includes(x.id)) ? 'happy' : 'main';
+    return s.feverOn || own > 1 || floorCombos(s, x.floor).some(c => c.shops.includes(x.id)) ? 'happy' : 'main';
   }
   const crowd = (s, x, t = traffic(s)) => (t.byFloor[x.floor] < TUNE.quiet ? 0 : s.feverOn || t.byFloor[x.floor] >= TUNE.busy ? 3 : 1 + ((x.uid + s.turn) % 2));
 
@@ -362,13 +430,14 @@ export function createEngine(data) {
     return ok({ item: it });
   }
   const eventCost = (s, id) => Math.round(EV[id].cost * (calendar(s.turn).season === 'school' ? 0.85 : 1));
+  // เหตุที่จองกิจกรรมนี้ไม่ได้ตอนนี้ ว่าง = จองได้
+  const eventBlock = (s, id) => (calendar(s.turn).late ? 'จองได้เฉพาะต้นเดือน' : s.event ? 'ลานถูกจองแล้วในรอบนี้' : s.plazaOff === s.turn ? 'กองถ่ายใช้ลานอยู่' : s.eventLog[id] && s.turn - s.eventLog[id] <= TUNE.eventRest ? 'เพิ่งจัดไปเดือนก่อน ขอพักก่อน' : '');
   function bookEvent(s, id) {
     const g = guard(s); if (g) return no(g);
     if (!EV[id]) return no('ไม่พบอีเวนต์นี้');
-    if (calendar(s.turn).late) return no('จองได้เฉพาะต้นเดือน');
-    if (s.event) return no('ลานถูกจองแล้วในรอบนี้');
+    const why = eventBlock(s, id); if (why) return no(why);
     const c = eventCost(s, id); if (!pay(s, c, 'other')) return poor(s, c);
-    s.event = id;
+    s.event = id; s.eventLog[id] = s.turn;
     return ok();
   }
   function useFever(s) {
@@ -389,6 +458,13 @@ export function createEngine(data) {
     // ร้านที่ลูกค้าขอ มีโอกาสโผล่มาสมัครก่อน
     const asked = s.requests.map(q => q.shop).filter(i => pool.includes(i) && !isOpen(i));
     if (asked.length && rnd(s) < 0.7) take(asked);
+    // ห้าง 1 ดาว: ให้ 1 ช่องเป็นร้านที่ต่อคอมโบกับร้านในตึกได้ เลือกชุดที่ใกล้ครบที่สุดก่อน
+    if (s.star === 1 && rnd(s) < TUNE.helpOdds) {
+      const near = shops.filter(x => !isOpen(x.id) && (x.star === 1 || (x.star === 2 && x.size === 1 && s.rating >= TUNE.earlyOfferRating)))
+        .flatMap(x => comboHints(s, x.id).filter(h => h.combo.shops.every(i => S[i].star <= 2)).slice(0, 1).map(h => ({ id: x.id, n: h.left + (h.swap ? 10 : 0) })));
+      const best = Math.min(...near.map(h => h.n));
+      take(near.filter(h => h.n === best).map(h => h.id));
+    }
     // ร้าน 1 ดาวล้วนทำคอมโบได้แค่ชุดเดียว จึงให้ร้าน 2 ดาวมาดูทำเลล่วงหน้าเมื่อเรตติ้งถึงเกณฑ์
     if (s.star === 1 && s.rating >= TUNE.earlyOfferRating) take(shops.filter(x => x.star === 2 && x.size === 1 && !isOpen(x.id)).map(x => x.id));
     const fresh = pool.filter(i => !isOpen(i));
@@ -403,9 +479,43 @@ export function createEngine(data) {
     s.requests.push(q);
     return q;
   }
-  function pickDrama(s, season) {
-    const open = events.dramas.filter(d => d.id !== s.lastDrama && (!d.season || d.season === season) && (d.needs !== 'escalator' || Object.values(s.escalators).includes('ok')));
-    s.drama = s.lastDrama = pick(s, open).id;
+  // ที่เกิดเหตุทั้งหมดที่เป็นไปได้ตอนนี้ ว่าง = เรื่องนี้ยังไม่เข้าเงื่อนไข
+  function places(s, d) {
+    const used = builtFloors(s).filter(f => s.shops.some(x => x.floor === f)), at = x => ({ floor: x.floor, uid: x.uid });
+    if (d.pick === 'floor') return used.map(floor => ({ floor }));
+    if (d.pick === 'top') return used.slice(-1).map(floor => ({ floor }));
+    if (d.pick === 'shop') return s.shops.map(at);
+    if (d.pick === 'quiet') {
+      const t = traffic(s).byFloor, low = Math.min(...used.map(f => t[f]));
+      return s.shops.filter(x => t[x.floor] === low).map(at);
+    }
+    if (d.pick === 'clash') return s.shops.flatMap(x => troubles(s, x).filter(p => p.from && p.kind !== 'price').map(p => ({ ...at(x), uidB: p.from, kind: p.kind })));
+    if (d.pick === 'festival') { const c = calendar(s.turn); return c.late && (c.month === 3 || c.month === 12) && (s.endless || s.turn < MAIN_TURNS) ? [{ kind: c.month === 3 ? 'songkran' : 'newyear' }] : []; }
+    return [{}];
+  }
+  // เรื่องเดิมพัก 8 เทิร์น และเหตุซวยไม่มาสองเดือนติดกัน ถ้าไม่มีเรื่องเข้าเงื่อนไขเลย เดือนนั้นสงบ
+  function dramaPool(s) {
+    const cal = calendar(s.turn), last = s.lastDrama, unlucky = !!last && D[last].bad && s.turn - s.dramaLog[last] <= 2;
+    return events.dramas.filter(d => !(d.bad && unlucky) && !(s.dramaLog[d.id] && s.turn - s.dramaLog[d.id] < TUNE.dramaRest) && !(s.calm[d.id] >= s.turn)
+      && (!d.season || d.season === cal.season) && s.star >= (d.star || 1) && cal.year >= (d.year || 1)
+      && (d.needs !== 'escalator' || Object.values(s.escalators).includes('ok')) && places(s, d).length);
+  }
+  function pickDrama(s) {
+    const open = dramaPool(s), d = open.find(x => x.pick === 'festival') || (open.length ? pick(s, open) : null); // เทศกาลมาตามปฏิทิน ไม่ต้องลุ้น
+    if (!d) return;
+    s.scene = pick(s, places(s, d));
+    s.drama = s.lastDrama = d.id; s.dramaLog[d.id] = s.turn;
+  }
+  // เรื่องที่พร้อมโชว์: เติมชื่อร้าน ชั้น และราคาตามดาวแล้ว
+  function dramaView(s) {
+    const d = D[s.drama]; if (!d) return null;
+    const c = s.scene || places(s, d)[0] || {}, a = byUid(s, c.uid), b = byUid(s, c.uidB), money = n => Math.round(n * STAR_SCALE[s.star]);
+    const kind = { smell: 'Smell', sound: 'Sound', songkran: 'Songkran', newyear: 'Newyear' }[c.kind] || '', big = s.shops.filter(x => S[x.id].size > 1).length >= 2;
+    const fill = (t, o = {}) => t.replace(/\{(\w+)\}/g, (_, k) => ({ floor: c.floor, shop: a && S[a.id].name, owner: a && S[a.id].owner, shopB: b && S[b.id].name, festival: c.kind === 'songkran' ? 'สงกรานต์' : 'ปีใหม่', ...o })[k] ?? '');
+    return { id: d.id, title: fill(d.title), text: fill(d[`text${kind}`] || d.text), choices: d.choices.map(ch => {
+      const cost = money(ch.cost || 0), gain = money(ch.gain || 0), o = { cost: cost.toLocaleString('en-US'), gain: gain.toLocaleString('en-US') };
+      return { label: fill(ch[`label${kind}`] || ch.label), hint: fill(big && ch.hintBig || ch.hint, o), result: ch.result ? fill(ch.result, o) : '', cost, gain, poor: cost > 0 && s.cash < cost, mods: big && ch.fx.big || ch.fx.mods || [] };
+    }) };
   }
   function breakEscalator(s) {
     const good = Object.keys(s.escalators).filter(f => s.escalators[f] === 'ok');
@@ -417,21 +527,26 @@ export function createEngine(data) {
   function chooseDrama(s, index) {
     const ch = s.drama && D[s.drama].choices[index];
     if (!ch) return no('ไม่มีตัวเลือกนี้');
-    const e = ch.fx;
+    const e = ch.fx, v = dramaView(s).choices[index], at = s.scene || places(s, D[s.drama])[0] || {};
+    if (v.cost && !pay(s, v.cost, 'other')) return poor(s, v.cost);
+    if (v.gain) { s.cash += v.gain; s.yearStats.other -= v.gain; }
+    for (const m of v.mods) { const from = s.turn + (m.from || 0); s.mods.push({ kind: m.kind, mul: m.mul ?? 1, add: m.add || 0, floor: m.on === 'floor' ? at.floor : '', uid: m.on === 'shop' ? at.uid : 0, from, to: from + m.turns - 1 }); }
+    if (e.calm) s.calm[s.drama] = e.calm === 'season' ? (calendar(s.turn).year - 1) * 24 + 16 : s.turn + e.calm; // หน้าฝนจบเทิร์นที่ 16 ของปี
+    if (e.plazaOff) s.plazaOff = s.turn + 1;
     if (e.cash) { s.cash += e.cash; s.yearStats.other -= e.cash; }
     if (e.rating) bump(s, e.rating);
     if (e.fever) s.fever = clamp(s.fever + e.fever, 0, 100);
     if (e.traffic) s.temp.push({ amount: e.traffic, turns: 1 });
     if (e.break) breakEscalator(s);
-    s.drama = null;
+    s.drama = s.scene = null;
     if (s.rating <= 0) finish(s, false, 'เรตติ้งเหลือ 0 ห้างร้างสนิท');
-    return ok({ hint: ch.hint });
+    return ok({ hint: v.hint, result: v.result });
   }
 
   // ---------- ดาว / อันดับ / จบเกม ----------
   function starGoal(s) {
     const g = (label, now, need) => ({ label, now: Math.floor(now), need, done: now >= need });
-    if (s.star === 1) return [g('เรตติ้ง', s.rating, 55), g('คอมโบที่ติดอยู่', activeCombos(s).length, 2)];
+    if (s.star === 1) return [g('เรตติ้ง', s.rating, 55), g('คอมโบที่ติดอยู่', activeCombos(s).length, 1)];
     if (s.star === 2) return [g('เรตติ้ง', s.rating, 70), g('คนเดินต่อเทิร์น', traffic(s).total, 80)];
     if (s.star === 3) return [g('เรตติ้ง', s.rating, 85), g('คำขอที่ทำสำเร็จ', s.cleared, 5)];
     if (s.star === 4) return [g('เรตติ้ง', s.rating, 95), g('อันดับ 1 สิ้นปี', s.champion ? 1 : 0, 1)];
@@ -471,17 +586,17 @@ export function createEngine(data) {
   function endTurn(s) {
     const g = guard(s); if (g) return no(g);
     const cal = calendar(s.turn), t = traffic(s), y = s.yearStats, notes = [], rating0 = s.rating;
-    const rep = { ok: true, turn: s.turn, late: cal.late, traffic: t.total, byUid: {}, gp: 0, rent: 0, bill: 0, notes, fever: s.feverOn, requestsDone: [], left: [], year: null, starUp: 0 };
+    const rep = { ok: true, turn: s.turn, late: cal.late, traffic: t.total, byUid: {}, gp: 0, rent: 0, bill: 0, upkeep: 0, notes, fever: s.feverOn, requestsDone: [], left: [], year: null, starUp: 0 };
     // 1) GP
     for (const x of s.shops) {
       const n = gpOf(s, x, t);
       rep.byUid[x.uid] = n; x.last = n; x.earned += n; x.age++; rep.gp += n; y.byShop[x.id] = (y.byShop[x.id] || 0) + n;
     }
-    s.cash += rep.gp; y.gp += rep.gp; y.traffic += t.total; y.turns++; s.visitors += t.total;
+    s.monthGp += rep.gp; s.cash += rep.gp; y.gp += rep.gp; y.traffic += t.total; y.turns++; s.visitors += t.total;
     // 2) เรตติ้งและ Fever
     if (!s.feverOn) s.fever = clamp(s.fever + feverGain(s), 0, 100);
     for (const c of uniqueCombos(s)) if (c.fx.rating) bump(s, c.fx.rating);
-    if (s.event) { const e = EV[s.event].fx; if (e.rating) bump(s, e.rating); if (e.fever) s.fever = clamp(s.fever + e.fever, 0, 100); }
+    if (s.event) { const e = eventFx(s); if (e.rating) bump(s, e.rating); if (e.fever) s.fever = clamp(s.fever + e.fever, 0, 100); }
     // 3) ความพอใจร้าน (ประเมินพร้อมกันทุกร้านก่อนมีใครย้ายออก)
     for (const { x, p } of s.shops.map(x => ({ x, p: troubles(s, x) }))) {
       if (p.some(q => q.kind === 'smell')) bump(s, -2);
@@ -491,7 +606,10 @@ export function createEngine(data) {
     // 4) ค่าเช่าและบิลปลายเดือน เก็บก่อนร้านย้ายออก
     if (cal.late) {
       for (const x of s.shops) { const n = rentOf(s, x); rep.rent += n; y.byShop[x.id] = (y.byShop[x.id] || 0) + n; }
-      rep.bill = billOf(s);
+      rep.upkeep = upkeepOf(s, s.monthGp + rep.rent);
+      rep.bill = billOf(s) + rep.upkeep;
+      s.monthGp = 0;
+      if (s.careStar < s.star) s.careStar++;
       s.cash += rep.rent - rep.bill; y.rent += rep.rent; y.bills += rep.bill;
     }
     // 5) ร้านขอย้ายออก / หมดสัญญา (เรตติ้งต่ำกว่า 50 มีโอกาสไม่ต่อ)
@@ -510,7 +628,7 @@ export function createEngine(data) {
         if (w.fever) s.fever = clamp(s.fever + w.fever, 0, 100);
         if (w.traffic) s.temp.push({ amount: w.traffic, turns: 2 }); // หักทิ้ง 1 ตอนจบเทิร์นนี้ เหลือผลเทิร์นหน้า
         s.cleared++; s.regulars[r.id] += 3; rep.requestsDone.push(r.id);
-        notes.push({ type: 'good', text: `${r.name} สมหวัง +${w.cash.toLocaleString('en-US')} บาท` });
+        notes.push({ type: 'good', text: `${r.name} สมหวัง +${w.cash.toLocaleString('en-US')} บาท${r.thanks ? ` “${r.thanks}”` : ''}` });
         return false;
       }
       if (s.turn >= q.until) { notes.push({ type: 'warn', text: `คำขอของ${r.name}หมดเวลา` }); return false; }
@@ -535,6 +653,7 @@ export function createEngine(data) {
     rep.starUp = checkStar(s);
     rep.ratingDelta = Math.round((s.rating - rating0) * 10) / 10;
     s.temp = s.temp.map(x => ({ ...x, turns: x.turns - 1 })).filter(x => x.turns > 0);
+    s.mods = s.mods.filter(m => m.to > s.turn);
     s.event = null; s.feverOn = false;
     if (s.rating <= 0) finish(s, false, 'เรตติ้งเหลือ 0 ห้างร้างสนิท');
     else if (s.negTurns >= 4) finish(s, false, 'เงินติดลบครบ 4 เทิร์น ธนาคารยึดห้าง');
@@ -544,13 +663,13 @@ export function createEngine(data) {
     s.turn++;
     if (!calendar(s.turn).late) fillTray(s);
     if (s.turn >= s.nextRequest) { rep.newRequest = newRequest(s); s.nextRequest = s.turn + 4 + Math.floor(rnd(s) * 3); }
-    if (!s.ended && !cal.late) pickDrama(s, cal.season);
+    if (!s.ended && !cal.late) pickDrama(s);
     return rep;
   }
 
   return {
     S, C, R, U, EV, D, data, newGame, normalize, exportSave, importSave, builtFloors, slotCount, above, below, shopAt, byUid, fits, hasFix, has, rank,
-    floorCombos, activeCombos, troubles, traffic, rentOf, gpOf, billOf, feverGain, mood, crowd, place, preview, moveCost, move, levelCost, levelUp, evict, installFix,
-    catalog, buy, eventCost, bookEvent, useFever, chooseDrama, starGoal, goEndless, endTurn, guard, profit,
+    floorCombos, activeCombos, comboHints, troubles, traffic, rentOf, gpOf, billOf, upkeepOf, eventFx, inSeason, feverGain, mood, crowd, place, preview, moveCost, move, levelCost, levelUp, evict, installFix,
+    catalog, buy, eventCost, eventBlock, bookEvent, useFever, shopMods, dramaPool, dramaView, chooseDrama, starGoal, goEndless, endTurn, guard, profit,
   };
 }

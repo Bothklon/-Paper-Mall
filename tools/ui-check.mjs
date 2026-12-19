@@ -61,7 +61,7 @@ try {
   for (const [a, n] of [['build', 'ต่อเติม'], ['plaza', 'กิจกรรม'], ['goal', 'เป้าหมาย'], ['album', 'ทำเนียบ'], ['settings', 'ตั้งค่า']]) { await click(`[data-act=${a}]`); await audit(n); if (a !== 'goal') await shot(`06-${a}`); await click('[data-act=close]'); }
   await click('[data-act=end]'); await until('document.querySelector("[data-act=drama],dialog[open] .acts [data-act=close]")');
   if (await ev('!!document.querySelector("dialog[open] .acts [data-act=close]")')) { await click('dialog .acts [data-act=close]'); await until('document.querySelector("[data-act=drama]")'); }
-  await shot('07-drama'); await audit('ดราม่า'); await click('[data-act=drama]');
+  await shot('07-drama'); await audit('ดราม่า'); await click('[data-act=drama]:enabled'); if (await ev('document.querySelector("dialog").open')) await click('dialog .acts [data-act=close]');
   await click('[data-act=end]'); await until('document.querySelector(".receipt .sum")'); await shot('08-receipt'); await audit('ใบสรุป'); await click('dialog .acts [data-act=close]');
   const before = await ev('localStorage.getItem("paper-mall.save.v1")'); check(JSON.parse(before).turn === 3, 'เทิร์นไม่เดินเป็น 3');
   await open(); await click('[data-act=continue]'); check(await ev('localStorage.getItem("paper-mall.save.v1")') === before, 'เซฟเปลี่ยนหลังรีเฟรช');
@@ -79,7 +79,7 @@ try {
   await click('[data-act=zoomIn]'); const z3 = await ctm(); await open(); await click('[data-act=continue]'); check(Math.abs((await ctm())[0] - z3[0]) < .01, 'ไม่จำค่าซูม');
 
   // ตึกใหญ่ช่วงท้ายเกม และจอหลายขนาด
-  const big = play('smart', 1, 64).s; big.drama = null; big.ended = null;
+  const big = play('smart', 2, 64).s; big.drama = null; big.ended = null;
   const mid = E.newGame({ seed: 4, name: 'ห้างทดลอง' }); Object.assign(mid, { turn: 14, star: 2, rating: 62, cash: 42000, fever: 100, shops: [['books', 'F1', 0], ['cafe', 'F1', 1], ['bakery', 'F1', 2], ['bbq', 'F2', 0], ['clothes', 'F2', 1], ['arcade', 'F2', 2]].map(([i, floor, slot], n) => ({ uid: n + 1, id: i, floor, slot, level: 1 + n % 3, bad: 0, age: 1, earned: 0, last: 0 })) });
   for (const [w, h] of [[360, 640], [390, 660], [390, 844], [1280, 800]]) for (const [n, sv] of [['mid', mid], ['big', big]]) {
     await size(w, h); await open(sv); await click('[data-act=continue]'); await audit(`${n} ${w}x${h}`); await shot(`10-${n}-${w}x${h}`);
@@ -125,6 +125,25 @@ try {
   const last = structuredClone(big); last.turn = 72; last.endless = false; await open(last); await click('[data-act=continue]'); await click('[data-act=end]');
   for (let i = 0; i < 5 && !await ev('!!document.querySelector("[data-act=newPlus]")'); i++) { await until('document.querySelector("dialog[open] .acts button")'); if (await ev('!!document.querySelector(".me")')) { await shot('12-year'); await audit('สิ้นปี'); } if (await ev('!!document.querySelector("dialog .acts [data-act=close]")')) await click('dialog .acts [data-act=close]'); await sleep(60); }
   await shot('13-ending'); await audit('ฉากจบ'); await click('[data-act=endless]'); check(JSON.parse(await ev('localStorage.getItem("paper-mall.save.v1")')).endless, 'Endless ไม่เริ่ม');
+  check(await ev('document.querySelector("#hud .date").textContent.includes("73/72")') === false, 'แถบบนขึ้น 73/72');
+  // รหัสเซฟแปลกปลอม: ข้อความตอนจบต้องเป็นตัวหนังสือล้วน สคริปต์ห้ามทำงาน
+  const xss = '<img src=x onerror="window.__pwned=1">', evil = { ...structuredClone(mid), turn: 73, name: xss, ended: { win: true, title: xss, reason: xss, score: 1, canEndless: true } };
+  await open(mid); await click('[data-act=continue]'); await click('[data-act=settings]'); await ev(`document.querySelector("#code").value=${JSON.stringify(E.exportSave(evil))}`); await click('[data-act=import]'); await click('[data-act=importYes]'); await until('document.querySelector("[data-act=newPlus]")'); await sleep(200);
+  check(await ev('!window.__pwned&&!document.querySelector("dialog img,#hud img,#world img")&&document.querySelector("dialog .big b").textContent.includes("<img")'), 'สคริปต์จากรหัสเซฟหลุดเข้าเกม'); check(await ev('document.querySelector("#hud .date").textContent.includes("72/72")'), 'จบเกมแล้วเลขเทิร์นไม่ใช่ 72/72'); await shot('19-xss');
+  // ป้ายใบ้คอมโบ ค่าดูแลตึก และกิจกรรมตรงฤดู บนจอเล็ก
+  const tips = structuredClone(mid); Object.assign(tips, { turn: 17, star: 3, careStar: 3, tray: ['bakery', 'nails', 'dessert'] }); tips.shops = tips.shops.filter(x => x.id !== 'bakery'); await size(360, 640); await open(tips); await click('[data-act=continue]');
+  await click('[data-act=tray]'); check(await ev('document.querySelectorAll(".combotip").length') >= 2, 'ไม่มีป้ายใบ้คอมโบ'); await audit('ป้ายใบ้ 360'); await shot('20-tips'); await click('[data-act=close]');
+  await click('[data-act=plaza]'); check(await ev('document.querySelector("dialog").textContent.includes("ตรงฤดู!")'), 'ไม่บอกกิจกรรมตรงฤดู'); await audit('กิจกรรม 360'); await shot('21-events'); await click('[data-act=close]');
+  await click('[data-act=goal]'); await audit('เป้าหมาย 360'); await shot('22-goal'); await click('[data-act=close]');
+  await open({ ...tips, turn: 18 }); await click('[data-act=continue]'); await click('[data-act=end]'); await until('document.querySelector(".receipt .sum")'); check(await ev('document.querySelector(".receipt").textContent.includes("ค่าดูแลตึก")'), 'ใบสรุปไม่มีค่าดูแลตึก'); await audit('ใบสรุป 360'); await shot('23-upkeep');
+  // ชุดอีเวนต์: ทุกเรื่องพอดีจอเล็ก เติมชื่อและราคาครบ เลือกแล้วโชว์มุก เงินไม่พอปุ่มจ่ายต้องกดไม่ได้
+  for (const d of E.data.events.dramas) {
+    const v = structuredClone(mid); Object.assign(v, { turn: d.pick === 'festival' ? 6 : 14, star: 5, cash: 11000, drama: d.id }); v.shops[2].id = 'fastfood'; v.shops[1].id = 'clothes'; await open(v); await click('[data-act=continue]'); await audit(`เรื่อง ${d.id}`);
+    check(await ev('!/[{}]|undefined|NaN/.test(document.querySelector("dialog").textContent)'), `ข้อความหลุด ${d.id}`); if (['viral', 'neighborwar', 'festival', 'megamall'].includes(d.id)) await shot(`24-${d.id}`);
+    const need = d.choices.filter(c => c.cost * 6 > 11000).length; check(await ev('document.querySelectorAll("[data-act=drama]:disabled").length') === need, `ปุ่มเงินไม่พอ ${d.id}`);
+    await click('[data-act=drama]:enabled'); if (d.choices[0].result) { check(await ev(`${JSON.stringify(d.choices.map(c => c.result.split('{')[0]).filter(Boolean))}.some(t=>document.querySelector("dialog").textContent.includes(t))||${d.choices.some(c => c.result.startsWith('{'))}`), `ไม่โชว์มุก ${d.id}`); await audit(`ผล ${d.id}`); if (d.id === 'viral') await shot('25-result'); await click('dialog .acts [data-act=close]'); }
+  }
+  await open({ ...mid, turn: 15, star: 4, eventLog: { concert: 13 }, requests: ['healthy', 'officegang', 'weekend'].map(who => ({ who, shop: E.R[who].want, until: 18 })) }); await click('[data-act=continue]'); await click('[data-act=plaza]'); check(await ev('document.querySelector("[data-id=concert]").disabled&&!document.querySelector("[data-id=foodfair]").disabled'), 'กิจกรรมเดิมไม่พัก'); await audit('กิจกรรมพัก'); await shot('26-regulars');
   // เซฟพังต้องยังเปิดเกมได้
   await ev('localStorage.setItem("paper-mall.save.v1","{พัง");window.__old=1'); await send('Page.navigate', { url: web.url }); await until('!window.__old&&document.querySelector("[data-act=start]")'); check(await ev('!!localStorage.getItem("paper-mall.save.v1.broken")'), 'ไม่สำรองเซฟที่พัง');
 } catch (e) { fails.push(e.message); await snap?.('99-fail').catch(() => {}); } finally {

@@ -10,6 +10,8 @@ const brow = d => line(d, INK, 2.2) + line(d, '#5A463A', .9);
 const HEAD = 'M28 34Q28 12 50 12t22 22l2 12q-3 24-24 25T26 46z';
 const BODY = 'M33 81Q50 74 67 81L71 133H29z';
 const ARM_L = 'M33 81C24 85 19 98 18 115l13 3q3-20 8-28z', ARM_R = 'M67 81C76 85 81 98 82 115l-13 3q-3-20-8-28z';
+// แขนขวายกขึ้นข้างหัว มืออยู่ที่ (86,66) ใช้กับ up:1 ให้ของที่ถือเห็นในภาพครึ่งตัว
+const ARM_UP = 'M64 80Q74 82 79 88L80 69L92 69L93 99Q88 108 78 104L66 98z';
 const FRONT = {
   short: 'M27 42L25.8 28L31 15.5L40 8L53 6.2L64 9.5L71.5 18L74 30L73 42L69 30Q60 20 46 24L31 31Z',
   side: 'M26 46Q22 8 50 6Q78 8 74 46L70 31Q62 26 58 17Q48 29 31 30Z',
@@ -21,6 +23,7 @@ const BACK = {
   long: 'M24 38Q14 86 27 100L73 100Q86 86 76 38L72 24Q50 0 28 24z',
   bob: 'M24 34Q16 66 28 74L72 74Q84 66 76 34L72 22Q50 0 28 22z',
   bun: 'M36 8Q36-9 50-9T64 8Q58 14 50 13T36 8z',
+  pony: 'M38 10Q16 0 11 20Q7 42 17 60Q27 50 26 36Q28 26 42 22z',
   tails: 'M26 30Q6 34 12 72Q20 70 28 48zM74 30Q94 34 88 72Q80 70 72 48z',
 };
 
@@ -52,6 +55,8 @@ const PROP = {
   phone: '<path d="M73 102h11v19H73z" fill="#2b3a44"/><path d="M75 105h7v12h-7z" fill="#9fd3d0"/>',
   meat: '<path d="M54 108h46l-5 9H59z" fill="#2b2527"/><path d="M58 108q3-10 10-6 4-7 11-1 8-5 15 7z" fill="#d8475a"/><path d="M64 106q4-4 8 0M76 105q4-4 8 0" fill="none" stroke="#ffe3dc" stroke-width="2.4"/>',
   ball: '<circle cx="80" cy="112" r="15" fill="#e4577a" stroke="#231A14" stroke-width="2"/><circle cx="76" cy="105" r="2"/><circle cx="83" cy="103.500" r="2"/><circle cx="81" cy="110" r="2"/>',
+  // ของที่ชูด้วย up:1 วาดรอบมือ (86,66)
+  bottle: '<path d="M78 48h14l1 4v26q0 4-4 4h-8q-4 0-4-4V52z" fill="#8fd0dc"/><path d="M77 62h16v16q0 4-4 4h-8q-4 0-4-4z" fill="#3f9db5"/><path d="M80 53v24" stroke="#FFFDF7" stroke-width="2.4"/><path d="M80 40h10v8H80z" fill="#df5d50"/><path d="M83 35h4v5h-4z" fill="#231A14"/>',
 };
 const ACC = {
   apron: '<path d="M38 92h24l5 38H33z" fill="#FFFDF7" opacity=".92"/><path d="M40 92L37 80M60 92l3-12" stroke="#FFFDF7" stroke-width="3"/>',
@@ -75,6 +80,10 @@ const ACC = {
   tank: '<path d="M38 79q12 18 24 0l4 1q-2 13 4 20l1 33H29l1-33q6-7 4-20z" fill="#2f9fbd"/><path d="M30 112h40v6H30z" fill="#fffdf7"/>',
   kenji: '<path d="M42 78l8 10 8-10" fill="none" stroke="#d9402f" stroke-width="3.4"/><path d="M50 88v45" stroke="#d9402f" stroke-width="1.6"/><path d="M43 98h.1M43 110h.1M57 98h.1M57 110h.1" stroke="#e8b84a" stroke-width="4.4" stroke-linecap="round"/>',
   polo: '<path d="M32 92h36v7H31zM31 106h38v7H30zM30 120h40v7H30z" fill="#fffdf7"/><path d="M39 77l11 12 11-12 3 5-9 10-5-4-5 4-9-10z" fill="#4a2f9c"/>',
+  sport: '<path d="M39 79q11 17 22 0l5 1q-2 13 4 20l1 33H29l1-33q6-7 4-20z" fill="#df5d50"/><path d="M34 80q2 13-4 20l0 6q9-8 8-27zM66 80q-2 13 4 20l0 6q-9-8-8-27z" fill="#FFFDF7"/>',
+  collar: '<path d="M40 77l10 11 10-11 4 5-9 13-5-6-5 6-9-13z" fill="#FFFDF7"/>',
+  sweatband: '<path d="M25 27Q50 13 75 27L74.500 35Q50 21 25.500 35z" fill="#df5d50"/><path d="M25.200 30.500Q50 16.500 74.800 30.500" fill="none" stroke="#FFFDF7" stroke-width="2"/>',
+  tiehead: '<path d="M72 28l13 12 1 14-7 4-4-9-5-18z" fill="#8f2d29"/><path d="M25 26Q50 12 75 26L74.500 34Q50 20 25.500 34z" fill="#b23c36"/><path d="M35 21l4 7M47 18l3 7M60 19l3 7" stroke="#f0c04c" stroke-width="2.4"/><circle cx="74" cy="30" r="5" fill="#b23c36"/>',
   blackhat: '<path d="M27 27Q24 2 50 2t23 25z" fill="#2b2527"/><path d="M26 22h48v8H26z" fill="#d9402f"/>',
 };
 const GLASSES = '<g fill="none" stroke="#231A14" stroke-width="1.8"><circle cx="40" cy="47" r="7.500"/><circle cx="60" cy="47" r="7.500"/><path d="M47.500 46h5"/></g>';
@@ -89,16 +98,18 @@ function face(mood, dark) {
   return blush + nose + brow('M36 39l9-1') + brow('M55 38l9 1') + eye(40) + eye(60) + line('M35.600 45.400q4.400-3.200 8.800-.2M55.600 45.200q4.400-3 8.800.2', INK, 1.3) + line('M45 61q5 4 10 0', '#8B2626', 2);
 }
 
-// p: {skin,hair,back,hc,top,legs,acc[],glasses,prop,skirt}
+// p: {skin,hair,back,hc,top,legs,acc[],glasses,prop,skirt,up}
+// กลุ่มหลายคน: {crew:[[ลุค, x, y, ขนาด], ...], front: SVG ของด้านหน้าสุด} เรียงจากหลังมาหน้า
 export function person(p, mood = 'main') {
-  const [skin, dark] = SKIN[p.skin || 0], hc = p.hc || '#2a2230', back = BACK[p.back], acc = p.acc || [];
-  const over = acc.filter(a => ['cap', 'chef', 'blackhat', 'scarf', 'bow', 'clipin'].includes(a)), wear = acc.filter(a => !over.includes(a));
+  if (p.crew) return p.crew.map(([q, x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${person(q, mood)}</g>`).join('') + (p.front || '');
+  const [skin, dark] = SKIN[p.skin || 0], hc = p.hc || '#2a2230', back = BACK[p.back], acc = p.acc || [], armR = p.up ? ARM_UP : ARM_R;
+  const over = acc.filter(a => ['cap', 'chef', 'blackhat', 'scarf', 'bow', 'clipin', 'sweatband', 'tiehead'].includes(a)), wear = acc.filter(a => !over.includes(a));
   const legs = '<rect x="36" y="126" width="12" height="38"/><rect x="52" y="126" width="12" height="38"/><path d="M31 170q0-9 9-9h9v9zM51 170v-9h9q9 0 9 9z"/>';
   const skirt = p.skirt ? `<path d="M30 124h40l6 24H24z" fill="${p.legs}"/>` : '';
-  return `<g stroke="${CREAM}" fill="${CREAM}" stroke-width="5" stroke-linejoin="round"><path d="${HEAD}"/><path d="${FRONT[p.hair || 'short']}"/>${back ? `<path d="${back}"/>` : ''}<path d="${BODY}"/><path d="${ARM_L}"/><path d="${ARM_R}"/>${legs}</g>
+  return `<g stroke="${CREAM}" fill="${CREAM}" stroke-width="5" stroke-linejoin="round"><path d="${HEAD}"/><path d="${FRONT[p.hair || 'short']}"/>${back ? `<path d="${back}"/>` : ''}<path d="${BODY}"/><path d="${ARM_L}"/><path d="${armR}"/>${p.up ? '<circle cx="86" cy="66" r="7"/>' : ''}${legs}</g>
   ${back ? `<path d="${back}" fill="${hc}"/>` : ''}<g fill="${p.skirt ? skin : p.legs || '#3a3f55'}"><rect x="36" y="126" width="12" height="38"/><rect x="52" y="126" width="12" height="38"/></g><path d="M31 170q0-9 9-9h9v9zM51 170v-9h9q9 0 9 9z" fill="${INK}"/>${skirt}
   <path d="M43 66h14v8q1 4 6 6H37q5-2 6-6z" fill="${dark}"/><circle cx="25" cy="119" r="6" fill="${skin}"/><path d="${ARM_L}" fill="${p.top}"/><path d="${ARM_L}" fill="${INK}" opacity=".16"/><path d="${BODY}" fill="${p.top}"/><path d="M60 79l7 2 4 52H60z" fill="${INK}" opacity=".13"/>${wear.map(a => ACC[a]).join('')}
-  <path d="${ARM_R}" fill="${p.top}"/><path d="${ARM_R}" fill="${INK}" opacity=".16"/>${PROP[p.prop] || ''}<circle cx="76" cy="122" r="6" fill="${skin}"/>
+  <path d="${armR}" fill="${p.top}"/><path d="${armR}" fill="${INK}" opacity=".16"/>${PROP[p.prop] || ''}<circle ${p.up ? 'cx="86" cy="66" r="7"' : 'cx="76" cy="122" r="6"'} fill="${skin}"/>
   <path d="${HEAD}" fill="${skin}"/><path d="M62 14q10 6 10 20l2 12q-2 16-13 22 5-20 1-54z" fill="${dark}" opacity=".5"/><path d="${FRONT[p.hair || 'short']}" fill="${hc}"/>${over.map(a => ACC[a]).join('')}${face(mood, dark)}${p.glasses ? GLASSES : ''}`;
 }
 export const bust = (p, mood = 'main') => `<svg class="bust" viewBox="10 -12 80 92" aria-hidden="true">${person(p, mood)}</svg>`;
@@ -143,6 +154,23 @@ export const REGULARS = {
   fah: { hair: 'fringe', back: 'bob', top: '#fffaf0', legs: '#34466e', skirt: 1, glasses: 1, prop: 'pen' },
   keng: { hair: 'side', hc: '#2c2527', top: '#c2463c', acc: ['vest'], prop: 'phone' },
   punpun: { hair: 'fringe', back: 'tails', hc: '#6b4433', top: '#f0c04c', legs: '#d9825b', skirt: 1, prop: 'bear' },
+  healthy: { crew: [[{ hair: 'fringe', back: 'pony', hc: '#4a2c22', top: '#e0ad83', legs: '#33415f', acc: ['sport', 'sweatband'], prop: 'bottle', skin: 1, up: 1 }, 6, -8, .82]] },
+  officegang: {
+    crew: [
+      [{ hair: 'side', back: 'bob', hc: '#6b3f2e', top: '#e4a08a', legs: '#e4a08a', skirt: 1, acc: ['collar'], glasses: 1 }, -4, -12, .6],
+      [{ hair: 'spiky', hc: '#2b2422', top: '#7fa3bd', legs: '#7fa3bd', skirt: 1, acc: ['collar', 'tiehead'], skin: 1 }, 44, -12, .6],
+      [{ hair: 'short', hc: '#33261f', top: '#fffaf0', legs: '#3a3f55', acc: ['tie'] }, 14, 8, .66],
+    ],
+    front: '<path d="M0 73h100v12H0z" fill="#b9794d"/><path d="M0 73h100v2H0z" fill="#d99a4e"/><path d="M24 64h52l-5 17H29z" fill="#FFFDF7" stroke="#FFFDF7" stroke-width="4"/><path d="M19 66h62v6H19z" fill="#231A14"/><path d="M25 71h50l-5 8H30z" fill="#3a3436"/><path d="M25 66q2-6 9-4 5-5 11-1 8-4 12 1 8-3 12 4z" fill="#f4dc9c"/><path d="M28 66q3-6 9-2l1 2z" fill="#5f9a53"/><path d="M58 66q4-7 10 0z" fill="#d8475a"/><path d="M86 34L69 57M90 38L72 59" stroke="#FFFDF7" stroke-width="5"/><path d="M86 34L69 57M90 38L72 59" stroke="#7d4a2d" stroke-width="2.4"/><path d="M62 54q5-6 12-1l2 7q-7 4-13 0z" fill="#d8475a"/><path d="M65 56q4-3 9 1" fill="none" stroke="#ffe3dc" stroke-width="2"/>',
+  },
+  weekend: {
+    crew: [
+      [{ hair: 'side', back: 'long', hc: '#70402f', top: '#8d6aa5', legs: '#8d6aa5', skirt: 1, acc: ['cardigan'] }, 40, -8, .6],
+      [{ hair: 'short', hc: '#2c2320', top: '#3f8a8a', legs: '#3f8a8a', skirt: 1, acc: ['collar'], skin: 1 }, -1, -11, .64],
+      [{ hair: 'fringe', back: 'tails', hc: '#4a2c22', top: '#f0c04c', legs: '#d9825b' }, 22, 28, .54],
+    ],
+    front: '<circle cx="74" cy="68" r="13.500" fill="#FFFDF7"/><circle cx="74" cy="68" r="11.500" fill="#3b5f8c"/><path d="M74 56.500a11.500 11.500 0 0 1 0 23q7-10 0-23z" fill="#231A14" opacity=".2"/><circle cx="70" cy="62" r="1.700"/><circle cx="75.500" cy="61" r="1.700"/><circle cx="73.500" cy="66" r="1.700"/>',
+  },
 };
 const WALKERS = {
   student: [{ hair: 'short', top: '#fffaf0', legs: '#34466e', prop: 'phone' }, { hair: 'fringe', back: 'tails', top: '#fffaf0', legs: '#34466e', skirt: 1, prop: 'bag' }],
