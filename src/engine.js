@@ -21,7 +21,8 @@ const PRIZES = [null, { cash: 20000, rating: 10 }, { cash: 12000, rating: 6 }, {
 export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, wingStar: 2, dramaRest: 8, eventRest: 2, helpOdds: 0.6,
   scoutCost: 1000, scoutUp: 1.5, inviteStar: 2, inviteRest: 4, inviteMul: [0, 1.5, 2], invitePlus: 0.7, // นายหน้า: ฐานคูณตามดาว กดซ้ำแพงขึ้น / เทียบเชิญ: เท่าของค่าเช่าตามขนาดร้าน พักกี่เทิร์น ส่วนลด New Game+
   // ค่าดูแลตึกรายเดือน เริ่มที่ 3 ดาว: ค่าคงที่ต่อชั้น + สัดส่วนของยอดทั้งเดือน (GP + ค่าเช่า) และชั้นที่เกิน upkeepFree บวกสัดส่วนเพิ่ม
-  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.58], upkeepFree: 3, upkeepFloor: 0.06 };
+  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.58], upkeepFree: 3, upkeepFloor: 0.06,
+  endlessRate: [0, 0, 0, 0.28, 0.43, 0.5], endlessFloor: 0.01 }; // หลังจบ 3 ปี: ต่อชั้นแล้วต้องได้กำไรเพิ่ม ไม่ใช่ขาดทุน
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -339,8 +340,8 @@ export function createEngine(data) {
     return s.monthGp + gp * (calendar(s.turn).late ? 1 : 2) + s.shops.reduce((n, x) => n + rentOf(s, x), 0);
   }
   function upkeepOf(s, sales = monthSales(s), step = s.careStar) {
-    const n = builtFloors(s).length + (s.roof ? 1 : 0), rate = TUNE.upkeepRate[step];
-    return rate ? Math.round(TUNE.upkeepFlat[step] * n + sales * (rate + TUNE.upkeepFloor * Math.max(0, n - TUNE.upkeepFree))) : 0;
+    const n = builtFloors(s).length + (s.roof ? 1 : 0), rate = (s.endless ? TUNE.endlessRate : TUNE.upkeepRate)[step], extra = s.endless ? TUNE.endlessFloor : TUNE.upkeepFloor;
+    return rate ? Math.round(TUNE.upkeepFlat[step] * n + sales * (rate + extra * Math.max(0, n - TUNE.upkeepFree))) : 0;
   }
   function feverGain(s) {
     const act = activeCombos(s), calm = s.shops.filter(x => !troubles(s, x).length).length;

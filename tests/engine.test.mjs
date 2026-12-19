@@ -180,6 +180,16 @@ test('ค่าดูแลตึก: เริ่มที่ 3 ดาว แ�
   const j = fresh({ star: 5, turn: 18 }), steps = []; for (let i = 0; i < 7; i++) { if (j.drama) choose(j); const q = E.endTurn(j); if (q.late) steps.push([q.upkeep > 0, j.careStar]); } assert.deepEqual(steps, [[false, 3], [true, 4], [true, 5], [true, 5]]); // ขึ้นเดือนละขั้น
   assert.equal(E.normalize({ shops: [], star: 5 }).careStar, 2);
 });
+test('ค่าดูแลตึกใน Endless: ถูกลงเฉพาะหลังจบ 3 ปี เกมหลักเท่าเดิม', () => {
+  const at = (endless, star, floors = []) => { const s = fresh({ star, careStar: star, turn: 80, endless, floors: { GF: { wing: false, fix: {} }, F1: { wing: false, fix: {} }, F2: { wing: false, fix: {} } } }); floors.forEach(f => { s.floors[f] = { wing: false, fix: {} }; }); return [E.builtFloors(s).length, E.upkeepOf(s, 100000)]; };
+  for (const [star, flat, main, after] of [[3, 1000, 28000, 28000], [4, 4500, 43000, 43000], [5, 9000, 58000, 50000]]) for (const add of [[], ['F3'], ['F3', 'F4'], ['F3', 'F4', 'B1']]) {
+    const [n, a] = at(false, star, add), [, b] = at(true, star, add), over = Math.max(0, n - 3);
+    assert.equal(a, flat * n + main + 6000 * over); assert.equal(b, flat * n + after + 1000 * over);
+  }
+  // เซฟ Endless เดิมไม่มีฟิลด์ใหม่ โหลดแล้วได้อัตราใหม่ทันที และคาดการณ์ตรงกับที่เก็บจริง
+  const s = E.normalize(JSON.parse(JSON.stringify(fresh({ star: 5, careStar: 5, turn: 80, endless: true, monthGp: 5000 })))), plan = E.upkeepOf(s), r = E.endTurn(s);
+  assert.ok(Number.isFinite(plan) && plan > 0); assert.equal(r.upkeep, plan); assert.ok(Number.isFinite(s.cash));
+});
 test('กิจกรรม: ดันหมวดร้านต่างกัน และจัดถูกฤดูแรงกว่า', () => {
   const lift = (event, id, turn) => { const s = fresh({ shops: [], turn }), x = put(s, id, 'F1', 0), t = { byFloor: { F1: 100 } }, a = E.gpOf(s, x, t); s.event = event; return +(E.gpOf(s, x, t) / a).toFixed(1); };
   assert.deepEqual([lift('foodfair', 'cafe', 17), lift('foodfair', 'cafe', 1), lift('foodfair', 'books', 1)], [1.6, 2.2, 1]);
