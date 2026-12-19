@@ -3,6 +3,8 @@ import { createEngine, calendar, dateText, SEASONS, STAR_NAMES, GROUPS, MAIN_TUR
 import { world, bust, shopIcon, star, OWNERS, REGULARS, CAT, DIM, person } from './art.js';
 import { createAudio } from './audio.js';
 import { createClock } from './clock.js';
+import { createPace } from './pace.js';
+import { createRedraw } from './redraw.js';
 import { CREDIT, unofficialNotice } from './official.js';
 import { coffeeBtn, coffeeSheet, guideSheet, isInApp } from './support.js';
 
@@ -32,6 +34,8 @@ try {
 }
 
 const clock = createClock(store);
+const pace = createPace($('#world'), () => calm.matches || !!$('dialog[open]') || $('#stage').classList.contains('moving'));
+const redraw = createRedraw($('#world'), pace.adopt);
 let s = null, placing = null, busy = false, saveWarned = false, combosOn = [];
 const comboKeys = () => E.activeCombos(s).map(a => `${a.floor}:${a.combo.id}`);
 const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S), codes: E.codeList(m.codes), perks: ids(m.perks, { fanSign: 1 }) }; })(); // codes/perks = โค้ดถาวรของเครื่องนี้ อยู่ข้ามรอบ
@@ -66,13 +70,11 @@ function render(floats = null) {
   $('#stage').className = c.season;
   const w = world(E, s, meta.perks);
   view.W = w.W; view.H = w.H;
-  const el = $('#world');
-  el.style.setProperty('--now', `${(performance.now() / 1000).toFixed(2)}s`); // วาดใหม่แล้วแอนิเมชันเดินต่อจากจังหวะเดิม
-  el.innerHTML = w.svg;
+  redraw[floats ? 'patch' : 'full'](w.svg); // จบเทิร์นเปลี่ยนเฉพาะจุดที่ต่าง นอกนั้นวาดใหม่ทั้งตึก
   if (placing) markSlots();
   const hint = $('#hint');
   hint.hidden = !(placing || (s.turn === 1 && s.shops.length === 1));
-  hint.innerHTML = placing ? `<span>${placing.uid ? 'ย้าย' : 'วาง'}${E.S[placing.id].name} แตะล็อกกรอบเขียว</span><button data-act="cancelPlace">ยกเลิก</button>` : '<span>แตะ “รับร้าน” ด้านล่าง วางเสร็จแล้วเวลาเดินเอง</span>';
+  hint.innerHTML = placing ? `<span>${placing.uid ? 'ย้าย' : 'วาง'}${E.S[placing.id].name} ${placing.uid ? 'แตะที่ว่าง หรือร้านที่จะสลับ' : 'แตะล็อกกรอบเขียว'}</span><button data-act="cancelPlace">ยกเลิก</button>` : '<span>แตะ “รับร้าน” ด้านล่าง วางเสร็จแล้วเวลาเดินเอง</span>';
   layout();
   if (floats) floatSales(floats, w.y);
 }
@@ -231,7 +233,7 @@ function shopSheet(x) {
   sheet(`${d.name} Lv.${x.level}`, `<div class="card">${shopPic(x.id, mood)}<div><b>${d.owner} · ${{ happy: 'ยิ้มแย้ม', main: 'เฉยๆ', sleepy: 'ง่วง ลูกค้าน้อย', angry: 'หน้ามุ่ย' }[mood]}</b><span>ชั้น ${x.floor} · คนผ่าน ${t.byFloor[x.floor]} คน</span>${tags(d)}</div><span></span></div>
   <div class="receipt"><div><span>GP ต่อเทิร์น (คาด)</span><b>฿${baht(E.gpOf(s, x, t))}</b></div><div><span>ค่าเช่าต่อเดือน</span><b>฿${baht(E.rentOf(s, x))}</b></div><div><span>ลูกค้าหลัก</span><b>${d.groups.map(g => GROUPS[g]).join(', ')}</b></div></div>
   <ul class="notes">${combos.map(c => `<li class="good">ติดคอมโบ ${c.name}</li>`).join('')}${kinds.map(k => `<li class="bad">${why[k]}</li>`).join('')}${E.shopMods(s, x).map(m => `<li class="${m.mul < 1 ? 'bad' : 'good'}">เรื่องวุ่นในห้าง GP x${+m.mul.toFixed(2)} อีก ${m.to - s.turn + 1} เทิร์น</li>`).join('')}${t.byFloor[x.floor] < 15 ? '<li class="bad">ชั้นนี้คนน้อยเกินไป ต้องมี 15 คนขึ้นไป</li>' : ''}${x.bad ? `<li class="warn">ไม่พอใจ ${x.bad}/4 เทิร์น ครบแล้วย้ายออก</li>` : ''}</ul>
-  <div class="acts">${fix('smell')}${fix('sound')}<button class="btn" data-act="level" data-uid="${x.uid}" ${up ? '' : 'disabled'}>${up ? `อัปเกรด ${baht(up)}` : 'เลเวลสูงสุด'}</button><button class="btn" data-act="moveShop" data-uid="${x.uid}">ย้าย ${baht(E.moveCost(x))}</button><button class="btn danger wide" data-act="evictAsk" data-uid="${x.uid}">รื้อร้านออก (เรตติ้ง -2)</button></div>`);
+  <div class="acts">${fix('smell')}${fix('sound')}<button class="btn" data-act="level" data-uid="${x.uid}" ${up ? '' : 'disabled'}>${up ? `อัปเกรด ${baht(up)}` : 'เลเวลสูงสุด'}</button><button class="btn" data-act="moveShop" data-uid="${x.uid}">ย้าย/สลับ ${baht(E.moveCost(x))}</button><button class="btn danger wide" data-act="evictAsk" data-uid="${x.uid}">รื้อร้านออก (เรตติ้ง -2)</button></div>`);
 }
 const GROUP = { floor: 'ขยายตึก', hub: 'ทางเข้า', common: 'ส่วนกลาง', roof: 'ดาดฟ้า', area: 'ลงทุนรอบห้าง' };
 function buildSheet() {
@@ -292,7 +294,7 @@ function settingsSheet() {
   <h3>กรอกโค้ดรับของ</h3><div class="redeem"><input id="redeem" maxlength="60" aria-label="โค้ดรับของ" placeholder="พิมพ์โค้ดที่นี่" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn main" data-act="redeem">ยืนยัน</button></div><p id="redeem-msg" role="status"></p>${pageLink()}
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button><button class="btn wide" data-act="guide">ภาพสอนเปิดใน Safari / Chrome</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8.1</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
@@ -312,9 +314,9 @@ async function endTurn() {
   if (!say(r)) { if (s.drama) dramaSheet(); else if (s.ended) endSheet(); return; }
   busy = true; save(); render(r.byUid);
   await wait(calm.matches ? 60 : 1250);
-  const net = r.gp + r.rent - r.bill;
+  const first = r.monthGp - r.gp, net = r.monthGp + r.rent - r.bill, cash = r.gp + r.rent - r.bill; // ค่าดูแลตึกคิดจากทั้งเดือน กำไรจึงต้องนับทั้งเดือนด้วย
   if (r.late) audio.sfx(net < 0 ? 'cashDown' : 'cashUp');
-  if (r.late) await modal(`ใบสรุป ${dateText(r.turn)}`, `<div class="receipt"><div><span>GP${r.fever ? ' (นาทีทอง x2)' : ''}</span><b>+${baht(r.gp)}</b></div><div><span>ค่าเช่าทั้งเดือน</span><b>+${baht(r.rent)}</b></div><div><span>บิลประจำเดือน</span><b class="bad">-${baht(r.bill - r.upkeep)}</b></div>${r.upkeep ? `<div><span>ค่าดูแลตึก</span><b class="bad">-${baht(r.upkeep)}</b></div>` : ''}<div class="sum"><span>สุทธิ</span><span>${signed(net)}</span></div></div><p class="muted">คนเดิน ${r.traffic} · เรตติ้ง ${r.ratingDelta >= 0 ? '+' : ''}${r.ratingDelta}</p>${noteList(r.notes)}${nextBtn()}`);
+  if (r.late) await modal(`ใบสรุป ${dateText(r.turn)}`, `<div class="receipt">${first > 0 ? `<div><span>GP ครึ่งเดือนแรก</span><b>+${baht(first)}</b></div>` : ''}<div><span>GP ครึ่งเดือนหลัง${r.fever ? ' (x2)' : ''}</span><b>+${baht(r.gp)}</b></div><div><span>ค่าเช่าทั้งเดือน</span><b>+${baht(r.rent)}</b></div><div><span>บิลประจำเดือน</span><b class="bad">-${baht(r.bill - r.upkeep)}</b></div>${r.upkeep ? `<div><span>ค่าดูแลตึก</span><b class="bad">-${baht(r.upkeep)}</b></div>` : ''}<div class="sum"><span>${net < 0 ? 'ขาดทุน' : 'กำไร'}ทั้งเดือน</span><span>${signed(net)}</span></div></div>${first > 0 ? `<p class="muted">GP ครึ่งเดือนแรกเข้าเงินสดไปแล้ว รอบนี้เงินสด ${signed(cash)}</p>` : ''}<p class="muted">คนเดิน ${r.traffic} · เรตติ้ง ${r.ratingDelta >= 0 ? '+' : ''}${r.ratingDelta}</p>${noteList(r.notes)}${nextBtn()}`);
   else if (r.notes.length) await modal('ข่าวในห้าง', `<p>GP ครึ่งเดือนแรก <b>+${baht(r.gp)}</b></p>${noteList(r.notes)}${nextBtn()}`);
   else toast(`GP ครึ่งเดือนแรก +${baht(r.gp)}`);
   if (r.year) { const y = r.year; await modal(`รางวัลห้างประจำปีที่ ${y.year}`, `<div class="big"><b>อันดับ ${y.place}</b>${y.prize ? `รับ ฿${baht(y.prize.cash)} · เรตติ้ง +${y.prize.rating}` : 'ปีหน้าเอาใหม่'}</div><div class="receipt">${y.table.map((x, i) => `<div class="${x.me ? 'me' : ''}"><span>${i + 1}. ${esc(x.name)}</span><span>${baht(x.score)}</span></div>`).join('')}</div><p class="muted">กำไรดำเนินงาน ${signed(y.net)} · ลงทุน ${baht(y.invest)} · ลูกค้า ${baht(y.visitors)} คน${y.best ? `<br>ร้านทำเงินสูงสุด: ${E.S[y.best.id].name} ${baht(y.best.amount)}` : ''}</p>${nextBtn()}`); }

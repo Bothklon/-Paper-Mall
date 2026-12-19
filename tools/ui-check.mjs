@@ -151,7 +151,23 @@ try {
   await click('[data-act=tray]'); check(await ev('document.querySelectorAll(".combotip").length') >= 2, 'ไม่มีป้ายใบ้คอมโบ'); await audit('ป้ายใบ้ 360'); await shot('20-tips'); await click('[data-act=close]');
   await click('[data-act=plaza]'); check(await ev('document.querySelector("dialog").textContent.includes("ตรงฤดู!")'), 'ไม่บอกกิจกรรมตรงฤดู'); await audit('กิจกรรม 360'); await shot('21-events'); await click('[data-act=close]');
   await click('[data-act=goal]'); await audit('เป้าหมาย 360'); await shot('22-goal'); await click('[data-act=close]');
-  await open({ ...tips, turn: 18 }); await click('[data-act=continue]'); await endTurn(); await until('document.querySelector(".receipt .sum")'); check(await ev('document.querySelector(".receipt").textContent.includes("ค่าดูแลตึก")'), 'ใบสรุปไม่มีค่าดูแลตึก'); await audit('ใบสรุป 360'); await shot('23-upkeep');
+  await open({ ...tips, turn: 18 }); await click('[data-act=continue]'); await endTurn(); await until('document.querySelector(".receipt .sum")'); check(await ev('document.querySelector(".receipt").textContent.includes("ค่าดูแลตึก")'), 'ใบสรุปไม่มีค่าดูแลตึก');
+  check(await ev('(()=>{const n=[...document.querySelectorAll(".receipt b,.receipt .sum span:last-child")].map(e=>+e.textContent.replace(/[+,]/g,"")),sum=n.pop();return Math.abs(n.reduce((a,b)=>a+b,0)-sum)<=3})()'), 'ใบสรุปบวกแล้วไม่ตรงกับยอดรวม'); await audit('ใบสรุป 360'); await shot('23-upkeep');
+  // จบเทิร์นแล้วเปลี่ยนเฉพาะจุด ภาพต้องเหมือนวาดใหม่ทั้งตึก
+  for (const [n, sv] of [['กลาง', mid], ['ใหญ่', big]]) {
+    await open({ ...structuredClone(sv), drama: null, ended: null }); await click('[data-act=continue]'); await ev('document.querySelector("#world").firstElementChild.__keep=1');
+    for (let k = 0; k < 3; k++) {
+      await ev('document.querySelector("#toast").textContent=""'); await endTurn(); await until('document.querySelector("dialog[open]")||document.querySelector("#toast").textContent'); // รอผลของเทิร์นจริง ไม่เดาเวลา
+      if (!k) await ev('window.__kept=document.querySelector("#world").firstElementChild.__keep');
+      const compare = () => ev(`(async()=>{const {world}=await import('/src/art.js'),{createEngine}=await import('/src/engine.js'),d={};for(const k of ['shops','combos','regulars','upgrades','events','brand','codes'])d[k]=await(await fetch('/data/'+k+'.json')).json();
+        const s=JSON.parse(localStorage.getItem('paper-mall.save.v1')),el=document.querySelector('#world'),a=el.cloneNode(true),b=el.cloneNode(false);b.innerHTML=world(createEngine(d),s,[]).svg;a.querySelectorAll('.float').forEach(f=>f.parentNode.remove());
+        const bare=x=>x.innerHTML.replace(/\\s*--now:[^;"]*;?/g,'').replace(/ style="([^"]*)"/g,(_, v)=>{const c=v.replace(/\\s+/g,'').replace(/;$/,'');return c?' style="'+c+'"':''});const x=bare(a),y=bare(b);let i=0;while(i<x.length&&x[i]===y[i])i++;return x===y?'':x.slice(i-80,i+80)+' <> '+y.slice(i-80,i+80)})()`);
+      let diff = await compare(); for (let i = 0; i < 40 && diff; i++) { await sleep(50); diff = await compare(); } // ร้านทยอยเปลี่ยนทีละเฟรม
+      check(!diff, `ภาพหลังจบเทิร์นไม่ตรง ${n}: ${diff}`);
+      for (let i = 0, calm = 0; i < 40 && calm < 3; i++) { if (!await ev('!!document.querySelector("dialog[open]")')) { calm++; await sleep(100); continue; } calm = 0; await click(await ev('!!document.querySelector("[data-act=drama]")') ? '[data-act=drama]:enabled' : 'dialog .acts [data-act=close]'); await sleep(100); }
+    }
+    check(await ev('window.__kept===1'), `จบเทิร์นแล้วยังวาดใหม่ทั้งตึก ${n}`);
+  }
   // ชุดอีเวนต์: ทุกเรื่องพอดีจอเล็ก เติมชื่อและราคาครบ เลือกแล้วโชว์มุก เงินไม่พอปุ่มจ่ายต้องกดไม่ได้
   for (const d of E.data.events.dramas) {
     const v = structuredClone(mid); Object.assign(v, { turn: d.pick === 'festival' ? 6 : 14, star: 5, cash: 11000, drama: d.id }); v.shops[2].id = 'fastfood'; v.shops[1].id = 'clothes'; await open(v); await click('[data-act=continue]'); await audit(`เรื่อง ${d.id}`);

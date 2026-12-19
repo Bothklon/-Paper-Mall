@@ -693,13 +693,13 @@ export function createEngine(data) {
   function endTurn(s) {
     const g = guard(s); if (g) return no(g);
     const cal = calendar(s.turn), t = traffic(s), y = s.yearStats, notes = [], rating0 = s.rating;
-    const rep = { ok: true, turn: s.turn, late: cal.late, traffic: t.total, byUid: {}, gp: 0, rent: 0, bill: 0, upkeep: 0, notes, fever: s.feverOn, requestsDone: [], left: [], year: null, starUp: 0 };
+    const rep = { ok: true, turn: s.turn, late: cal.late, traffic: t.total, byUid: {}, gp: 0, monthGp: 0, rent: 0, bill: 0, upkeep: 0, notes, fever: s.feverOn, requestsDone: [], left: [], year: null, starUp: 0 };
     // 1) GP
     for (const x of s.shops) {
       const n = gpOf(s, x, t);
       rep.byUid[x.uid] = n; x.last = n; x.earned += n; x.age++; rep.gp += n; y.byShop[x.id] = (y.byShop[x.id] || 0) + n;
     }
-    s.monthGp += rep.gp; s.cash += rep.gp; y.gp += rep.gp; y.traffic += t.total; y.turns++; s.visitors += t.total;
+    s.monthGp += rep.gp; rep.monthGp = s.monthGp; s.cash += rep.gp; y.gp += rep.gp; y.traffic += t.total; y.turns++; s.visitors += t.total;
     // 2) เรตติ้งและ Fever
     if (!s.feverOn) s.fever = clamp(s.fever + feverGain(s), 0, 100);
     for (const c of uniqueCombos(s)) if (c.fx.rating) bump(s, c.fx.rating);

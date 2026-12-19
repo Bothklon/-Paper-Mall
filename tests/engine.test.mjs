@@ -371,3 +371,8 @@ test('เซฟปลอมในช่องปลดล็อกถูกก�
     finite(s); assert.doesNotMatch(JSON.stringify(s), /<img|__proto__|constructor/); assert.equal(new Set(s.unlockedShops).size, s.unlockedShops.length); assert.ok(s.unlockedShops.length >= 10); assert.equal(s.newPlus, false); assert.equal(s.invitedShopId, null); assert.ok(Number.isFinite(E.scoutCost(s)));
   }
 });
+test('ใบสรุปปลายเดือนรู้ GP ทั้งเดือน ไม่ใช่แค่ครึ่งหลัง', () => {
+  const s = fresh({ turn: 1 }); put(s, 'boba', 'F1', 1);
+  const a = E.endTurn(s); assert.equal(a.monthGp, a.gp); if (s.drama) choose(s);
+  const b = E.endTurn(s); assert.equal(b.late, true); assert.equal(b.monthGp, a.gp + b.gp); assert.equal(s.monthGp, 0);
+});
