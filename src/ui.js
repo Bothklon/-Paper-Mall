@@ -61,7 +61,7 @@ function save() {
 function render(floats = null) {
   combosOn = comboKeys();
   const c = calendar(s.turn), t = E.traffic(s), ready = s.fever >= 100 && !s.feverOn;
-  $('#hud').innerHTML = `<div class="row"><button class="starbtn grow" data-act="goal" aria-label="${s.star} ดาว ดูเป้าหมายดาวถัดไป"><b>${s.star} ดาว · ${STAR_NAMES[s.star]}</b><span>${[1, 2, 3, 4, 5].map(i => star(i <= s.star)).join('')}</span></button><button class="small" data-act="album">ทำเนียบ</button><button class="small" data-act="settings">ตั้งค่า</button></div>
+  $('#hud').innerHTML = `<div class="row"><button class="starbtn grow" data-act="goal" aria-label="${s.star} ดาว ดูเงื่อนไขอัปดาว"><span class="starhead"><b>${s.star} ดาว · ${STAR_NAMES[s.star]}</b></span><span class="starrow"><span class="stars">${[1, 2, 3, 4, 5].map(i => star(i <= s.star)).join('')}</span><em class="goalhint">${s.star < 5 ? 'อัปดาว ›' : 'บิล·ฤดู ›'}</em></span></button><button class="small" data-act="album">คอมโบ/ร้าน</button><button class="small" data-act="settings">ตั้งค่า</button></div>
   <div class="row"><div class="date grow"><b>${dateText(s.turn)}</b>${SEASONS[c.season].name}${s.endless ? ' · Endless' : ` · ${Math.min(s.turn, MAIN_TURNS)}/${MAIN_TURNS}`}</div><button class="fever${ready || s.feverOn ? ' ready' : ''}" data-act="fever"><i style="width:${s.fever}%"></i><span>${s.feverOn ? 'นาทีทอง x2!' : ready ? 'เปิดนาทีทอง' : `Fever ${Math.floor(s.fever)}%`}</span></button></div>
   <div class="stats"><div>฿ <b class="${s.cash < 0 ? 'neg' : ''}">${baht(s.cash)}</b></div><div>คน <b>${t.total}</b></div><div>เรต <b>${Math.floor(s.rating)}</b></div></div>`;
   const free = E.builtFloors(s).reduce((n, f) => n + E.slotCount(s, f), 0) - s.shops.reduce((n, x) => n + E.S[x.id].size, 0);
@@ -224,7 +224,7 @@ function traySheet(at = null) {
     const act = at ? `data-act="putHere" data-f="${at.f}" data-i="${at.i}"` : 'data-act="pickShop"';
     return `<div class="card">${shopPic(id)}<div>${trayTag(id)}<b>${d.name}</b><span>ค่าเช่า ${baht(d.rent)}/เดือน · กำลังซื้อ ${d.spend}</span>${tags(d)}${comboTag(id)}</div><button class="btn main" ${act} data-id="${id}" ${here ? '' : 'disabled'}>${here ? 'รับ' : 'ที่ไม่พอ'}</button></div>`;
   }).join('');
-  sheet(at ? `ล็อกว่าง ${at.f}` : 'ร้านที่มาสมัคร', `${list || '<p>รับครบแล้ว ร้านใหม่มาต้นเดือนหน้า</p>'}<p class="muted">เปลี่ยนรายชื่อทุกต้นเดือน ดูสูตรคอมโบได้ในทำเนียบ</p>${scoutBtn(at)}`);
+  sheet(at ? `ล็อกว่าง ${at.f}` : 'ร้านที่มาสมัคร', `${list || '<p>รับครบแล้ว ร้านใหม่มาต้นเดือนหน้า</p>'}<p class="muted">เปลี่ยนรายชื่อต้นเดือน · ดูสูตรใน “คอมโบ/ร้าน”</p>${scoutBtn(at)}`);
 }
 function shopSheet(x) {
   const d = E.S[x.id], bad = E.troubles(s, x), combos = E.floorCombos(s, x.floor).filter(c => c.shops.includes(x.id)), t = E.traffic(s), up = E.levelCost(x), mood = E.mood(s, x, t);
@@ -270,12 +270,14 @@ let albumTab = 'combos';
 function albumSheet(keep = false) {
   collect(); // เซฟเก่าที่เพิ่งโหลดยังไม่เคยบันทึกลงทำเนียบ
   const pos = keep ? dlg.querySelector('.body')?.scrollTop : 0, tab = (id, text) => `<button class="btn${albumTab === id ? ' main' : ''}" data-act="albumTab" data-tab="${id}" aria-pressed="${albumTab === id}">${text}</button>`;
-  sheet('ทำเนียบ', `<div class="acts tabs">${tab('shops', fillText(T.tab, { n: meta.discoveredShops.length }))}${tab('combos', 'คอมโบ·ลูกค้า')}</div>${albumTab === 'shops' ? brandTab() : comboTab()}`);
+  sheet('คอมโบและทำเนียบร้าน', `<div class="acts tabs">${tab('shops', fillText(T.tab, { n: meta.discoveredShops.length }))}${tab('combos', 'คอมโบ·ลูกค้า')}</div>${albumTab === 'shops' ? brandTab() : comboTab()}`);
   if (pos) dlg.querySelector('.body').scrollTop = pos;
 }
 function comboTab() {
   const on = E.activeCombos(s).map(a => a.combo.id);
-  return `<p class="muted">วาง 3 ร้านนี้บนชั้นเดียวกันเพื่อติดคอมโบ</p>${E.data.combos.map(c => `<div class="card plain"><div><b>${c.name}</b><span>${c.shops.map(i => E.S[i].short).join(' + ')}</span><br><span class="good">${c.text}</span>${c.wing ? '<br><span class="muted">ต้องต่อปีกข้างก่อน</span>' : ''}</div><span class="${s.combosFound.includes(c.id) ? 'good' : 'muted'}">${on.includes(c.id) ? 'ติดอยู่' : s.combosFound.includes(c.id) ? 'เคยทำ' : 'ยังไม่เคย'}</span></div>`).join('')}
+  const lockHints = ids => ids.filter(i => !s.unlockedShops.includes(i) && E.S[i].unlock?.hint)
+    .map(i => `<div class="lockhint">ล็อก: <strong>${esc(E.S[i].short)}</strong> (${esc(E.S[i].unlock.hint)})</div>`).join('');
+  return `<p class="muted">วาง 3 ร้านนี้บนชั้นเดียวกันเพื่อติดคอมโบ</p>${E.data.combos.map(c => `<div class="card plain"><div><b>${c.name}</b><span>${c.shops.map(i => E.S[i].short).join(' + ')}</span><br><span class="good">${c.text}</span>${c.wing ? '<br><span class="muted">ต้องต่อปีกข้างก่อน</span>' : ''}${lockHints(c.shops)}</div><span class="${s.combosFound.includes(c.id) ? 'good' : 'muted'}">${on.includes(c.id) ? 'ติดอยู่' : s.combosFound.includes(c.id) ? 'เคยทำ' : 'ยังไม่เคย'}</span></div>`).join('')}
   <h3>ลูกค้าประจำ</h3>${E.data.regulars.map(r => `<div class="card">${regularPic(r.id)}<div><b>${r.name} · Rank ${E.rank(s, r.id)}/5</b><span>ชอบ ${r.favs.map(i => E.S[i].short).join(', ')}</span><br><span class="good">เต็ม 5: ${r.perkText}</span></div><span></span></div>`).join('')}`;
 }
 const SOUND = { sfx: 'เสียงเอฟเฟกต์ (SFX)', bgm: 'เพลงประกอบ (BGM)' };
@@ -294,7 +296,7 @@ function settingsSheet() {
   <h3>กรอกโค้ดรับของ</h3><div class="redeem"><input id="redeem" maxlength="60" aria-label="โค้ดรับของ" placeholder="พิมพ์โค้ดที่นี่" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn main" data-act="redeem">ยืนยัน</button></div><p id="redeem-msg" role="status"></p>${pageLink()}
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button><button class="btn wide" data-act="guide">ภาพสอนเปิดใน Safari / Chrome</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8.2</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8.3</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
