@@ -1,6 +1,7 @@
 // หน้าจอและการกด: อ่านสถานะจาก engine แล้ววาดใหม่ ไม่คิดกติกาเอง
-import { createEngine, calendar, dateText, SEASONS, STAR_NAMES, GROUPS, MAIN_TURNS } from './engine.js';
+import { createEngine, calendar, dateText, isXmasDate, SEASONS, STAR_NAMES, GROUPS, MAIN_TURNS } from './engine.js';
 import { world, bust, shopIcon, star, OWNERS, REGULARS, CAT, DIM, person } from './art.js';
+import { initVehicleStyles } from './vehicles.js';
 import { createAudio } from './audio.js';
 import { createClock } from './clock.js';
 import { createPace } from './pace.js';
@@ -8,7 +9,8 @@ import { createRedraw } from './redraw.js';
 import { CREDIT, unofficialNotice } from './official.js';
 import { coffeeBtn, coffeeSheet, guideSheet, isInApp } from './support.js';
 
-const KEY = 'paper-mall.save.v1', META = 'paper-mall.meta.v1', ZOOM = 'paper-mall.zoom';
+const VERSION = '0.9.0';
+const KEY = 'paper-mall.save.v1', META = 'paper-mall.meta.v1', ZOOM = 'paper-mall.zoom', XMAS = 'paper-mall.xmas';
 const $ = q => document.querySelector(q);
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const baht = n => Math.round(n).toLocaleString('en-US');
@@ -38,7 +40,7 @@ const pace = createPace($('#world'), () => calm.matches || !!$('dialog[open]') |
 const redraw = createRedraw($('#world'), pace.adopt);
 let s = null, placing = null, busy = false, saveWarned = false, combosOn = [];
 const comboKeys = () => E.activeCombos(s).map(a => `${a.floor}:${a.combo.id}`);
-const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S), codes: E.codeList(m.codes), perks: ids(m.perks, { fanSign: 1 }) }; })(); // codes/perks = โค้ดถาวรของเครื่องนี้ อยู่ข้ามรอบ
+const meta = (() => { let m = {}; try { m = JSON.parse(store.get(META)) || {}; } catch { /* ทำเนียบอ่านไม่ออก เริ่มใหม่ */ } const ids = (v, map) => (Array.isArray(v) ? [...new Set(v.filter(i => typeof i === 'string' && map[i]))] : []); return { high: Number.isFinite(m.high) ? m.high : 0, combos: ids(m.combos, E.C), discoveredShops: ids(m.discoveredShops, E.S), codes: E.codeList(m.codes), perks: ids(m.perks, { fanSign: 1 }), lastSeenVersion: typeof m.lastSeenVersion === 'string' ? m.lastSeenVersion : '' }; })(); // codes/perks = โค้ดถาวรของเครื่องนี้ อยู่ข้ามรอบ
 const T = E.data.brand, fillText = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
 
 function loadSave() {
@@ -264,13 +266,13 @@ function brandCard(d) {
 }
 function brandTab() {
   const all = E.data.shops.length, full = meta.discoveredShops.length === all, here = s.unlockedShops.length;
-  return `${full ? `<p class="good"><b>${T.complete}</b></p>` : ''}${here < meta.discoveredShops.length ? `<p class="muted">รอบนี้ปลดล็อกแล้ว ${here}/${all}</p>` : ''}${s.inviteTickets ? `<p class="good"><b>${fillText(T.inviteTicket, { n: s.inviteTickets })}</b></p>` : ''}${s.star < 2 ? `<p class="muted">${T.inviteStar}</p>` : ''}${[1, 2, 3, 4].map(n => `<h3>${n} ดาว</h3>${E.data.shops.filter(d => d.star === n).map(brandCard).join('')}`).join('')}`;
+  return `${full ? `<p class="good"><b>${fillText(T.complete, { all })}</b></p>` : ''}${here < meta.discoveredShops.length ? `<p class="muted">รอบนี้ปลดล็อกแล้ว ${here}/${all}</p>` : ''}${s.inviteTickets ? `<p class="good"><b>${fillText(T.inviteTicket, { n: s.inviteTickets })}</b></p>` : ''}${s.star < 2 ? `<p class="muted">${T.inviteStar}</p>` : ''}${[1, 2, 3, 4].map(n => `<h3>${n} ดาว</h3>${E.data.shops.filter(d => d.star === n).map(brandCard).join('')}`).join('')}`;
 }
 let albumTab = 'combos';
 function albumSheet(keep = false) {
   collect(); // เซฟเก่าที่เพิ่งโหลดยังไม่เคยบันทึกลงทำเนียบ
   const pos = keep ? dlg.querySelector('.body')?.scrollTop : 0, tab = (id, text) => `<button class="btn${albumTab === id ? ' main' : ''}" data-act="albumTab" data-tab="${id}" aria-pressed="${albumTab === id}">${text}</button>`;
-  sheet('คอมโบและทำเนียบร้าน', `<div class="acts tabs">${tab('shops', fillText(T.tab, { n: meta.discoveredShops.length }))}${tab('combos', 'คอมโบ·ลูกค้า')}</div>${albumTab === 'shops' ? brandTab() : comboTab()}`);
+  sheet('คอมโบและทำเนียบร้าน', `<div class="acts tabs">${tab('shops', fillText(T.tab, { n: meta.discoveredShops.length, all: E.data.shops.length }))}${tab('combos', 'คอมโบ·ลูกค้า')}</div>${albumTab === 'shops' ? brandTab() : comboTab()}`);
   if (pos) dlg.querySelector('.body').scrollTop = pos;
 }
 function comboTab() {
@@ -280,6 +282,10 @@ function comboTab() {
   return `<p class="muted">วาง 3 ร้านนี้บนชั้นเดียวกันเพื่อติดคอมโบ</p>${E.data.combos.map(c => `<div class="card plain"><div><b>${c.name}</b><span>${c.shops.map(i => E.S[i].short).join(' + ')}</span><br><span class="good">${c.text}</span>${c.wing ? '<br><span class="muted">ต้องต่อปีกข้างก่อน</span>' : ''}${lockHints(c.shops)}</div><span class="${s.combosFound.includes(c.id) ? 'good' : 'muted'}">${on.includes(c.id) ? 'ติดอยู่' : s.combosFound.includes(c.id) ? 'เคยทำ' : 'ยังไม่เคย'}</span></div>`).join('')}
   <h3>ลูกค้าประจำ</h3>${E.data.regulars.map(r => `<div class="card">${regularPic(r.id)}<div><b>${r.name} · Rank ${E.rank(s, r.id)}/5</b><span>ชอบ ${r.favs.map(i => E.S[i].short).join(', ')}</span><br><span class="good">เต็ม 5: ${r.perkText}</span></div><span></span></div>`).join('')}`;
 }
+const xmasPref = () => { const v = store.get(XMAS); return v === '1' ? true : v === '0' ? false : isXmasDate(); };
+const xmasText = () => `ธีมคริสต์มาส: ${s.xmasMode ? 'เปิด' : 'ปิด'}`;
+const xmasBtn = () => `<button class="btn wide" data-act="xmas" aria-pressed="${s.xmasMode}">${xmasText()}</button>`;
+
 const SOUND = { sfx: 'เสียงเอฟเฟกต์ (SFX)', bgm: 'เพลงประกอบ (BGM)' };
 const soundText = k => `${SOUND[k]}: ${audio.prefs[k] ? 'เปิด' : 'ปิด'}`;
 const soundBtn = k => `<button class="btn wide" data-act="sound" data-kind="${k}" aria-pressed="${audio.prefs[k]}">${soundText(k)}</button>`;
@@ -296,7 +302,8 @@ function settingsSheet() {
   <h3>กรอกโค้ดรับของ</h3><div class="redeem"><input id="redeem" maxlength="60" aria-label="โค้ดรับของ" placeholder="พิมพ์โค้ดที่นี่" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><button class="btn main" data-act="redeem">ยืนยัน</button></div><p id="redeem-msg" role="status"></p>${pageLink()}
   <h3>รหัสย้ายเครื่อง</h3><textarea id="code" aria-label="รหัสเซฟ" spellcheck="false" placeholder="กดสร้างรหัส หรือวางรหัสจากเครื่องอื่น"></textarea><div class="acts"><button class="btn" data-act="export">สร้างและคัดลอก</button><button class="btn" data-act="import">โหลดรหัสนี้</button><button class="btn wide" data-act="guide">ภาพสอนเปิดใน Safari / Chrome</button></div>
   <h3>เสียง</h3><div class="acts">${soundBtn('sfx')}${soundBtn('bgm')}</div>
-  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v0.8.3</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
+  <h3>ธีม</h3><div class="acts">${xmasBtn()}</div><p class="muted">เมื่อเปิด ลานชั้น 1 ได้บัฟคนเดิน +10% (เปิดอัตโนมัติ 20 ธ.ค.–5 ม.ค.)</p>
+  <h3>เกม</h3><p class="muted">คะแนนสูงสุด ${baht(meta.high)} · v${VERSION}</p><div class="acts"><button class="btn danger wide" data-act="restartAsk">เริ่มห้างใหม่</button></div>${coffeeBtn()}${CREDIT}`);
 }
 function logo() {
   return `<svg class="logo" viewBox="0 0 340 170" role="img" aria-label="เจ้าของห้าง"><path d="M0 0h340v170H0z" fill="#8fcfcf"/><path d="M18 70h304v100H18z" fill="#3f8f93"/><path d="M28 96h62v74H28zM98 96h62v74H98zM180 96h62v74h-62zM250 96h62v74h-62z" fill="#d8efeb"/><path d="M0 162h340v8H0z" fill="#d9cfba"/><path d="M52 12h236v62H52z" fill="#173f42" opacity=".3" transform="translate(4 5)"/><path d="M52 12h236v62H52z" fill="#e4573d"/><path d="M59 19h222v48H59z" fill="#fff3d1"/><text x="170" y="54" text-anchor="middle" font-size="31" font-weight="800" fill="#b23a25">เจ้าของห้าง</text>${[['twenty', 30], ['boba', 104], ['cafe', 188], ['market', 258]].map(([i, x], n) => `<g transform="translate(${x},92) scale(.5)">${person(OWNERS[i], n % 2 ? 'happy' : 'main')}</g>`).join('')}</svg>`;
@@ -352,8 +359,19 @@ function endSheet() {
 }
 // เล่นครบ 3 ปีแล้วเริ่มรอบใหม่ = New Game+ และติดตัวไปทุกรอบถัดไป
 const plus = () => s.newPlus || s.endless || !!s.ended?.canEndless;
-function begin(name, combosFound = [], newPlus = false) { s = E.newGame({ name, seed: crypto.getRandomValues(new Uint32Array(1))[0], combosFound, newPlus }); placing = null; clock.reset(true); view.x = view.y = null; closeSheet(); save(); render(); }
-function resume() { closeSheet(); render(); if (s.ended) endSheet(); else if (s.drama) dramaSheet(); }
+function whatsNewSheet(after) {
+  meta.lastSeenVersion = VERSION;
+  store.set(META, JSON.stringify(meta));
+  sheet(`มีอะไรใหม่ · v${VERSION}`, `<p class="muted">อัปเดตธีม “คริสต์มาสกลางห้าง”</p><ul class="notes">
+    <li><b>ต้นคริสต์มาสกลางห้าง + หิมะตก + ไฟราวดาดฟ้า</b> (รับบัฟคนเดิน +10% สลับเปิด/ปิดได้ในตั้งค่า)</li>
+    <li><b>ร้านใหม่ 2 ร้าน</b> (ซุ้มโกโก้ร้อนคริสต์มาส, ร้านกล่องของขวัญ — รวมเป็น 29 ร้าน)</li>
+    <li><b>งานลานใหม่ “ตลาดคริสต์มาสหน้าห้าง”</b> + <b>ลูกค้าประจำ “ลุงสม ซานต้าพาร์ทไทม์”</b> (Rank 5 เพิ่ม GP หน้าหนาว +10%)</li>
+    <li><b>ดราม่าเทศกาล 2 เรื่อง</b> (ไฟต้นคริสต์มาสดับตอนคนแน่น &amp; คิวแลกคูปองจับฉลากแตก)</li>
+    <li><b>ปรับบาลานซ์ &amp; ลื่นขึ้น:</b> ลดภาระ SVG/DOM ของร้านและรถให้ลื่นขึ้นบนมือถือ และปรับค่าดูแลตึก 5 ดาว 8 ชั้นให้โหมด Endless ขยายตึกครบแล้วได้กำไรคุ้มขึ้น</li>
+  </ul>${nextBtn('รับทราบ')}`, { center: true, closed: after });
+}
+function begin(name, combosFound = [], newPlus = false) { s = E.newGame({ name, seed: crypto.getRandomValues(new Uint32Array(1))[0], combosFound, newPlus, xmasMode: xmasPref() }); placing = null; pendingWhatsNew = false; meta.lastSeenVersion = VERSION; clock.reset(true); view.x = view.y = null; closeSheet(); save(); render(); }
+function resume() { const after = () => { if (s.ended) endSheet(); else if (s.drama) dramaSheet(); }; closeSheet(); render(); if (pendingWhatsNew) { pendingWhatsNew = false; whatsNewSheet(after); } else after(); }
 const done = (r, text, sound) => { if (!say(r)) return false; const combo = comboKeys().some(c => !combosOn.includes(c)); if (combo || sound) audio.sfx(combo ? 'combo' : sound); save(); render(); if (r.found?.length) toast(`ค้นพบคอมโบ: ${r.found[0].name}`); else if (text) toast(text); announce(r.unlocked); return true; };
 function putAt(f, i) {
   const p = target(f, i);
@@ -368,6 +386,7 @@ const ACT = {
   close: closeSheet, tray: () => traySheet(), build: buildSheet, plaza: plazaSheet, goal: goalSheet, album: () => albumSheet(), albumTab: ({ tab }) => { albumTab = tab; albumSheet(); }, settings: settingsSheet, coffee: coffeeSheet, guide: guideSheet, redeem: redeemCode,
   speed: () => { if (!busy && s.ended) return endSheet(); if (!busy && s.drama) return dramaSheet(); clock.press(); paintClock(); },
   sound: ({ kind }) => { audio.set(kind, !audio.prefs[kind]); const b = dlg.querySelector(`[data-kind="${kind}"]`); b.textContent = soundText(kind); b.setAttribute('aria-pressed', audio.prefs[kind]); audio.sfx('tap'); },
+  xmas: () => { s.xmasMode = !s.xmasMode; store.set(XMAS, s.xmasMode ? '1' : '0'); save(); const b = dlg.querySelector('[data-act="xmas"]'); if (b) { b.textContent = xmasText(); b.setAttribute('aria-pressed', s.xmasMode); } render(); },
   zoomIn: () => zoomTo(view.r * 1.35), zoomOut: () => zoomTo(view.r / 1.35),
   cancelPlace: () => { placing = null; render(); },
   fever: () => { if (done(E.useFever(s), 'นาทีทองเริ่มแล้ว GP x2 เทิร์นนี้', 'fever')) buzz(); },
@@ -404,7 +423,7 @@ const ACT = {
     pending = got;
     sheet('โหลดห้างจากรหัสไหม', `<p>${esc(got.name)} · ${dateText(got.turn)} · ${got.star} ดาว จะมาแทนห้างที่เล่นอยู่</p><div class="acts"><button class="btn" data-act="close">ยกเลิก</button><button class="btn main" data-act="importYes">โหลดเลย</button></div>`, { center: true });
   },
-  importYes: () => { s = pending; pending = null; placing = null; clock.reset(); save(); resume(); toast('โหลดห้างแล้ว'); },
+  importYes: () => { s = pending; s.xmasMode = xmasPref(); pending = null; placing = null; clock.reset(); save(); resume(); toast('โหลดห้างแล้ว'); },
 };
 let pending = null;
 const buzz = () => { try { navigator.vibrate?.(30); } catch { /* เครื่องไม่รองรับการสั่น */ } };
@@ -445,8 +464,11 @@ for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, () =
 addEventListener('pointermove', e => { if (!e.buttons && held === Infinity) held = 0; }, true);
 document.addEventListener('visibilitychange', stepClock);
 
+initVehicleStyles();
 const old = loadSave();
+let pendingWhatsNew = !!old && meta.lastSeenVersion !== VERSION;
 s = old || E.newGame();
+s.xmasMode = xmasPref();
 clock.reset(s.turn === 1 && s.shops.length === 1);
 render();
 titleSheet(old);

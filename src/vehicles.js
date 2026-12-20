@@ -56,25 +56,68 @@ const queue = (bus, song) => (bus ? (song ? 'bus song bus taxi bus song' : 'bus 
 // ช่วงที่ไม่มีรถจะซ่อนรถไว้ คีย์เฟรมสร้างตามความยาวรอบจริง เพราะแต่ละอัปเกรดรอบยาวไม่เท่ากัน
 const RUN = 6.3, SLOT = 22, HOLD = 1.8, BRAKE = 90, STOP = 408; // STOP = ระยะจากจุดปล่อยรถถึงป้าย BUS
 const px = n => `translateX(calc(var(--u) * ${n.toFixed(1)}))`;
-export function traffic(w, y, bus, song, person) {
+const keyOf = (w, bus, song) => `${Math.round(w)}-${bus ? 1 : 0}${song ? 1 : 0}`;
+function plan(w, bus, song) {
   const go = w + 500, v = go / RUN, slow = 2 * BRAKE / v, extra = HOLD + slow, stops = n => (n === 'bus' && bus) || n === 'song';
   let T = 0; const list = queue(bus, song).map(n => { const at = T; T += SLOT + (stops(n) ? extra : 0); return { n, at }; });
+  return { go, v, slow, extra, stops, T, list, halts: list.filter(q => stops(q.n)), key: keyOf(w, bus, song) };
+}
+function keyframesFor(w, bus, song) {
+  const { go, v, slow, extra, T, halts, key } = plan(w, bus, song);
   const p = t => `${(t / T * 100).toFixed(3)}%`, hide = (end) => `${p(end)} { transform: ${px(go)}; opacity: 1; } ${p(end + .02)}, 100% { transform: ${px(go)}; opacity: 0; }`;
   const a = (STOP - BRAKE) / v, b = a + slow, c = b + HOLD, d = c + slow;
-  let css = `@keyframes pm-pass { 0% { transform: ${px(0)}; opacity: 1; } ${hide(RUN)} }`;
-  let o = '';
-  const halts = list.filter(q => stops(q.n));
+  let css = `@keyframes pm-pass-${key} { 0% { transform: ${px(0)}; opacity: 1; } ${hide(RUN)} }`;
   if (halts.length) {
-    css += `@keyframes pm-stop { 0% { transform: ${px(0)}; opacity: 1; } ${p(a)} { transform: ${px(STOP - BRAKE)}; animation-timing-function: cubic-bezier(.333, .667, .667, 1); } ${p(b)}, ${p(c)} { transform: ${px(STOP)}; } ${p(c)} { animation-timing-function: cubic-bezier(.333, 0, .667, .333); } ${p(d)} { transform: ${px(STOP + BRAKE)}; } ${hide(RUN + extra)} }`;
+    css += `@keyframes pm-stop-${key} { 0% { transform: ${px(0)}; opacity: 1; } ${p(a)} { transform: ${px(STOP - BRAKE)}; animation-timing-function: cubic-bezier(.333, .667, .667, 1); } ${p(b)}, ${p(c)} { transform: ${px(STOP)}; } ${p(c)} { animation-timing-function: cubic-bezier(.333, 0, .667, .333); } ${p(d)} { transform: ${px(STOP + BRAKE)}; } ${hide(RUN + extra)} }`;
     // ผู้โดยสาร 2 ชุดสลับกันลงรถ เดินก้าวละ 13 ไปทางซ้ายแล้วเข้าประตูข้างลิฟต์
-    css += [0, 1].map(set => `@keyframes pm-alight${set} { 0% { opacity: 0; } ${halts.filter((_, i) => i % 2 === set).map(({ at }) => {
+    css += [0, 1].map(set => `@keyframes pm-alight${set}-${key} { 0% { opacity: 0; } ${halts.filter((_, i) => i % 2 === set).map(({ at }) => {
       const t0 = at + b + .25, step = .34, n = 8, at2 = (i, x, yy, r, op = 1) => `${p(t0 + i * step)} { transform: translate(${x}px, ${yy}px) rotate(${r}deg); opacity: ${op}; }`;
       return `${p(t0 - .01)} { transform: none; opacity: 0; }` + Array.from({ length: n * 2 + 1 }, (_, i) => at2(i / 2, -i * 6.5, i % 2 ? -3 : 0, i % 2 ? 0 : i % 4 ? 3 : -3)).join(' ') + at2(n + 2, -118, -26, 0) + at2(n + 2.6, -118, -30, 0, 0);
     }).join(' ')} 100% { opacity: 0; } }`).join('');
-    o += PASSENGERS.map((set, k) => set.map((look, i) => `<g transform="translate(${124 + i * 24},${[41, 37, 43][i]})"><g class="fx-ped" style="--T:${T.toFixed(2)}s;--at:${(i * .3).toFixed(1)}s;animation-name:pm-alight${k}">${folk(person, look)}</g></g>`).join('')).join('');
   }
-  o += list.map(({ n, at }) => { const [s, car] = CARS[n]; return `<g transform="translate(-400,${y}) scale(${s})"><g class="fx-bus" data-car="${n}" style="--u:${(1 / s).toFixed(4)}px;--T:${T.toFixed(2)}s;--at:${at.toFixed(2)}s${stops(n) ? ';animation-name:pm-stop' : ''}">${car()}</g></g>`; }).join('');
-  return `<style>${css}</style>${o}`;
+  return css;
+}
+// ฉีด <style> คีย์เฟรมรถครั้งเดียวตอน init (ครอบคลุมตึก 3 ล็อก=520 และ 6 ล็อก=970 ทุกชุดอัปเกรด) แทนการฉีดใหม่ทุกครั้งที่วาดชั้นถนน
+const injected = new Set();
+let styleEl = null;
+function ensureStyle(w, bus, song) {
+  if (typeof document === 'undefined') return;
+  const key = keyOf(w, bus, song);
+  if (injected.has(key)) return;
+  if (!styleEl) {
+    styleEl = document.getElementById('pm-vehicle-styles') || document.createElement('style');
+    styleEl.id = 'pm-vehicle-styles';
+    if (!styleEl.parentNode) document.head.append(styleEl);
+  }
+  injected.add(key);
+  styleEl.textContent += keyframesFor(w, bus, song);
+}
+export function initVehicleStyles() {
+  if (typeof document === 'undefined') return;
+  const chunks = [];
+  for (const w of [520, 970]) for (const bus of [false, true]) for (const song of [false, true]) {
+    const key = keyOf(w, bus, song);
+    if (injected.has(key)) continue;
+    injected.add(key);
+    chunks.push(keyframesFor(w, bus, song));
+  }
+  if (!chunks.length) return;
+  if (!styleEl) {
+    styleEl = document.getElementById('pm-vehicle-styles') || document.createElement('style');
+    styleEl.id = 'pm-vehicle-styles';
+    if (!styleEl.parentNode) document.head.append(styleEl);
+  }
+  styleEl.textContent += chunks.join('');
+}
+export function traffic(w, y, bus, song, person) {
+  ensureStyle(w, bus, song);
+  const { stops, T, list, halts, key } = plan(w, bus, song);
+  let o = '';
+  if (halts.length) {
+    o += PASSENGERS.map((set, k) => set.map((look, i) => `<g transform="translate(${124 + i * 24},${[41, 37, 43][i]})"><g class="fx-ped" style="--T:${T.toFixed(2)}s;--at:${(i * .3).toFixed(1)}s;animation-name:pm-alight${k}-${key}">${folk(person, look)}</g></g>`).join('')).join('');
+  }
+  o += list.map(({ n, at }) => { const [s, car] = CARS[n]; return `<g transform="translate(-400,${y}) scale(${s})"><g class="fx-bus" data-car="${n}" style="--u:${(1 / s).toFixed(4)}px;--T:${T.toFixed(2)}s;--at:${at.toFixed(2)}s;animation-name:pm-${stops(n) ? 'stop' : 'pass'}-${key}">${car()}</g></g>`; }).join('');
+  return o;
 }
 
 // ---------- คนบนฟุตบาท: ขนาดเท่าคนหน้าร้านชั้น F1 เท้าอยู่ที่ (0,0) ----------

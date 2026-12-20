@@ -5,7 +5,16 @@ export const k = (d, c, w = 1.3) => `<path d="${d}" fill="${c}" stroke="${INK}" 
 export const l = (d, c = INK, w = 1.3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const sh = (d, o = .18) => `<path d="${d}" fill="${INK}" opacity="${o}"/>`;                // เงาตัดคม
 export const at = (x, y, s, body) => `<g transform="translate(${x} ${y}) scale(${s})">${body}</g>`;
-export const g = (c, body) => `<g class="${c}">${body}</g>`;
+let curLv = 0; // 0 = วาดทุกเลเวล, 1-3 = วาดเฉพาะชิ้นของเลเวลนั้นเพื่อลด DOM ที่ซ่อนไว้
+export const setLevel = lv => { curLv = lv; };
+export const g = (c, body) => {
+  if (curLv) {
+    if (/(?:^|\s)lv1(?:\s|$)/.test(c) && curLv !== 1) return '';
+    if (/(?:^|\s)lv2(?:\s|$)/.test(c) && curLv < 2) return '';
+    if (/(?:^|\s)lv3(?:\s|$)/.test(c) && curLv < 3) return '';
+  }
+  return `<g class="${c}">${body}</g>`;
+};
 export const times = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 export const m = (list, fn) => list.map(fn).join('');
 export const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h-${w}z`;                                    // สี่เหลี่ยม

@@ -60,6 +60,9 @@ const PROP = {
   ball: '<circle cx="80" cy="112" r="15" fill="#e4577a" stroke="#231A14" stroke-width="2"/><circle cx="76" cy="105" r="2"/><circle cx="83" cy="103.500" r="2"/><circle cx="81" cy="110" r="2"/>',
   // ของที่ชูด้วย up:1 วาดรอบมือ (86,66)
   bottle: '<path d="M78 48h14l1 4v26q0 4-4 4h-8q-4 0-4-4V52z" fill="#8fd0dc"/><path d="M77 62h16v16q0 4-4 4h-8q-4 0-4-4z" fill="#3f9db5"/><path d="M80 53v24" stroke="#FFFDF7" stroke-width="2.4"/><path d="M80 40h10v8H80z" fill="#df5d50"/><path d="M83 35h4v5h-4z" fill="#231A14"/>',
+  cocoa: '<path d="M67 104h16v16H67zM83 107q7 0 0 10" fill="#c2332b" stroke="#231A14" stroke-width="1.8"/><path d="M67 104q4-7 8-4 4-4 8 4z" fill="#FFFDF7"/><path d="M79 102l4-10q2-3 4 0" fill="none" stroke="#c2332b" stroke-width="2.6" stroke-linecap="round"/>',
+  giftbox: '<path d="M64 103h24v18H64z" fill="#c2332b" stroke="#231A14" stroke-width="1.6"/><path d="M62 99h28v5H62z" fill="#a82a22" stroke="#231A14" stroke-width="1.6"/><path d="M74 99v22M64 111h24" stroke="#ffc845" stroke-width="3.2"/><path d="M76 99q-7-6-2-8t2 8q7-6 2-8t-2 8z" fill="#ffc845"/>',
+  bell: '<path d="M76 96v8" stroke="#8a5a3c" stroke-width="3.4" stroke-linecap="round"/><path d="M68 118q1-14 8-14t8 14z" fill="#e8b84a" stroke="#231A14" stroke-width="1.6"/><circle cx="76" cy="120" r="2.6" fill="#a8721a"/>',
 };
 const ACC = {
   apron: '<path d="M38 92h24l5 38H33z" fill="#FFFDF7" opacity=".92"/><path d="M40 92L37 80M60 92l3-12" stroke="#FFFDF7" stroke-width="3"/>',
@@ -88,6 +91,10 @@ const ACC = {
   sweatband: '<path d="M25 27Q50 13 75 27L74.500 35Q50 21 25.500 35z" fill="#df5d50"/><path d="M25.200 30.500Q50 16.500 74.800 30.500" fill="none" stroke="#FFFDF7" stroke-width="2"/>',
   tiehead: '<path d="M72 28l13 12 1 14-7 4-4-9-5-18z" fill="#8f2d29"/><path d="M25 26Q50 12 75 26L74.500 34Q50 20 25.500 34z" fill="#b23c36"/><path d="M35 21l4 7M47 18l3 7M60 19l3 7" stroke="#f0c04c" stroke-width="2.4"/><circle cx="74" cy="30" r="5" fill="#b23c36"/>',
   blackhat: '<path d="M27 27Q24 2 50 2t23 25z" fill="#2b2527"/><path d="M26 22h48v8H26z" fill="#d9402f"/>',
+  xmasscarf: '<path d="M35 77q15 9 30 0l2 9q-17 9-34 0z" fill="#c2332b"/><path d="M40 80v8M50 82v8M60 80v8" stroke="#22704c" stroke-width="3"/><path d="M56 84h9l3 22h-9z" fill="#c2332b"/><path d="M57 93h10M58 100h10" stroke="#ffc845" stroke-width="2.2"/>',
+  santacoat: '<path d="M46 78h8v55h-8z" fill="#FFFDF7"/><path d="M30 108h40v7H30z" fill="#231A14"/><path d="M45 107h10v9H45z" fill="none" stroke="#ffc845" stroke-width="2.6"/><path d="M29 127h42v6H29z" fill="#FFFDF7"/>',
+  santahat: '<path d="M26 26Q32 2 58 4q12 2 18 14l-6 4q-6-8-14-8l18 12z" fill="#c2332b"/><path d="M24 23h52v8H24z" fill="#FFFDF7"/><circle cx="75" cy="19" r="5.5" fill="#FFFDF7"/>',
+  beard: '<path d="M29 53q3 24 21 27 18-3 21-27-5 6-12 6-5-3-9-3t-9 3q-7 0-12-6z" fill="#FFFDF7"/><path d="M36 69q14 7 28 0-6 9-14 11-8-2-14-11z" fill="#e6dfd3"/>',
 };
 const GLASSES = '<g fill="none" stroke="#231A14" stroke-width="1.8"><circle cx="40" cy="47" r="7.500"/><circle cx="60" cy="47" r="7.500"/><path d="M47.500 46h5"/></g>';
 
@@ -106,7 +113,7 @@ function face(mood, dark) {
 export function person(p, mood = 'main') {
   if (p.crew) return p.crew.map(([q, x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${person(q, mood)}</g>`).join('') + (p.front || '');
   const [skin, dark] = SKIN[p.skin || 0], hc = p.hc || '#2a2230', back = BACK[p.back], acc = p.acc || [], armR = p.up ? ARM_UP : ARM_R;
-  const over = acc.filter(a => ['cap', 'chef', 'blackhat', 'scarf', 'bow', 'clipin', 'sweatband', 'tiehead'].includes(a)), wear = acc.filter(a => !over.includes(a));
+  const over = acc.filter(a => ['cap', 'chef', 'blackhat', 'scarf', 'bow', 'clipin', 'sweatband', 'tiehead', 'santahat', 'beard'].includes(a)), wear = acc.filter(a => !over.includes(a));
   const legs = '<rect x="36" y="126" width="12" height="38"/><rect x="52" y="126" width="12" height="38"/><path d="M31 170q0-9 9-9h9v9zM51 170v-9h9q9 0 9 9z"/>';
   const skirt = p.skirt ? `<path d="M30 124h40l6 24H24z" fill="${p.legs}"/>` : '';
   return `<g stroke="${CREAM}" fill="${CREAM}" stroke-width="5" stroke-linejoin="round"><path d="${HEAD}"/><path d="${FRONT[p.hair || 'short']}"/>${back ? `<path d="${back}"/>` : ''}<path d="${BODY}"/><path d="${ARM_L}"/><path d="${armR}"/>${p.up ? '<circle cx="86" cy="66" r="7"/>' : ''}${legs}</g>
@@ -145,6 +152,8 @@ export const OWNERS = {
   gym: { hair: 'spiky', hc: '#2a2220', top: '#c98f66', legs: '#33415f', acc: ['tank', 'towel'], skin: 2 },
   shabu: { hair: 'short', hc: '#241c1a', top: '#2b2527', legs: '#3a3436', acc: ['kenji', 'blackhat'], prop: 'meat' },
   bowling: { hair: 'side', back: 'bob', hc: '#4a2c3f', top: '#7a63c8', legs: '#2d3a78', acc: ['polo'], prop: 'ball', skin: 1 },
+  cocoa_stand: { hair: 'fringe', back: 'bob', hc: '#4a3026', top: '#22704c', legs: '#5b3a29', acc: ['apron', 'xmasscarf'], prop: 'cocoa' },
+  gift_shop: { hair: 'side', back: 'pony', hc: '#6b3f2e', top: '#c2332b', legs: '#2f4a4c', skirt: 1, acc: ['apron', 'bow'], prop: 'giftbox', skin: 1 },
 };
 export const REGULARS = {
   mint: { hair: 'fringe', back: 'tails', top: '#fffaf0', legs: '#34466e', skirt: 1, prop: 'book' },
@@ -174,6 +183,7 @@ export const REGULARS = {
     ],
     front: '<circle cx="74" cy="68" r="13.500" fill="#FFFDF7"/><circle cx="74" cy="68" r="11.500" fill="#3b5f8c"/><path d="M74 56.500a11.500 11.500 0 0 1 0 23q7-10 0-23z" fill="#231A14" opacity=".2"/><circle cx="70" cy="62" r="1.700"/><circle cx="75.500" cy="61" r="1.700"/><circle cx="73.500" cy="66" r="1.700"/>',
   },
+  santa_uncle: { hair: 'thin', hc: '#e6dfd3', top: '#c2332b', legs: '#2b211a', acc: ['santacoat', 'santahat', 'beard'], prop: 'bell', skin: 1 },
 };
 const WALKERS = {
   student: [{ hair: 'short', top: '#fffaf0', legs: '#34466e', prop: 'phone' }, { hair: 'fringe', back: 'tails', top: '#fffaf0', legs: '#34466e', skirt: 1, prop: 'bag' }],
@@ -211,6 +221,8 @@ const ICON = {
   gym: '<path d="M11 17h18v6H11z" fill="#8fa3ad"/><path d="M6 10h6v20H6zM28 10h6v20h-6z" fill="#2f9fbd"/><path d="M2 14h4v12H2zM34 14h4v12h-4z" fill="#1f6380"/>',
   shabu: '<path d="M5 19h30l-4 15H9z" fill="#2c2a2d"/><path d="M4 19q16-8 32 0-16 7-32 0z" fill="#e4653d"/><path d="M20 15q13 0 16 4-5 4-16 4z" fill="#f7dfae"/><path d="M14 12q-4-4 0-8M24 12q-4-4 0-8" fill="none" stroke="#8a7d70" stroke-width="2"/>',
   bowling: '<path d="M27 37q-5-9 0-17-3-12 3-12t3 12q5 8 0 17z" fill="#fff" stroke="#231A14" stroke-width="1.4"/><path d="M26.500 18h7v3h-7z" fill="#e4473d"/><circle cx="14" cy="26" r="11" fill="#6d58a6"/><circle cx="11" cy="20" r="1.700"/><circle cx="16" cy="19" r="1.700"/><circle cx="15" cy="24" r="1.700"/>',
+  cocoa_stand: '<path d="M8 15h20v13q0 7-7 7h-6q-7 0-7-7z" fill="#c2332b" stroke="#231A14" stroke-width="1.5"/><path d="M28 18q7 0 0 10" fill="none" stroke="#c2332b" stroke-width="3"/><path d="M9 15q4-7 9-4 5-5 9 4z" fill="#fffaf0"/><path d="M22 12l5-8q2-2 4 1" fill="none" stroke="#c2332b" stroke-width="2.5" stroke-linecap="round"/><circle cx="15" cy="13" r="2" fill="#f6ead2"/>',
+  gift_shop: '<path d="M7 16h26v19H7z" fill="#22704c" stroke="#231A14" stroke-width="1.5"/><path d="M5 11h30v6H5z" fill="#185438" stroke="#231A14" stroke-width="1.5"/><path d="M18 11v24M7 24h26" stroke="#ffc845" stroke-width="3.6"/><path d="M20 11q-9-7-3-9t3 9q9-7 3-9t-3 9z" fill="#c2332b" stroke="#231A14" stroke-width="1.2"/>',
 };
 export const shopIcon = id => `<svg class="icon" viewBox="0 0 40 40" aria-hidden="true">${ICON[id]}</svg>`;
 export const CAT = { food: ['#f7d9ae', '#d95f43'], fashion: ['#f3d3da', '#a84370'], fun: ['#d8d0ec', '#5f4d9a'], know: ['#cfe4d6', '#2f7762'] };
@@ -266,15 +278,40 @@ function shopCell(E, s, x, t, w) {
 const emptyCell = () => `<path d="M0 4h150v100H0z" fill="#c9d3cf"/><path d="M8 12h134v80H8z" fill="#aebbb7"/>${Array.from({ length: 6 }, (_, i) => `<path d="M8 ${22 + i * 12}h134" stroke="#93a29e" stroke-width="1.600"/>`).join('')}<path d="M0 92h150v12H0z" fill="#e9e4d6"/><g transform="rotate(-3 75 54)"><path d="M18 35h114v36H18z" fill="#fff6e2" stroke="#7d6a55" stroke-width="1.400"/><text x="75" y="60" text-anchor="middle" font-size="21" font-weight="700" fill="#5b4a3a">ว่างให้เช่า</text></g>`;
 
 const tree = x => `<g transform="translate(${x},0)"><path d="M-2 -18h4v20h-4z" fill="#8a5a3c"/><circle cy="-26" r="13" fill="#5f9a6b"/><circle cx="-5" cy="-30" r="7" fill="#82b87f"/></g>`;
+// ต้นคริสต์มาสกระดาษตัด 2D ล้วน (ไม่ใช้ filter/blur/drop-shadow) ฐานอยู่ที่ y=40 บนฟุตบาท
+const xmasTree = x => `<g class="xmas-tree" transform="translate(${x},40)" pointer-events="none"><ellipse cy="1" rx="22" ry="3.2" fill="#231A14" opacity=".18"/><path d="M-4-11h8v12h-8z" fill="#7d4a2d" stroke="#231A14" stroke-width="1.3"/><path d="M-21-9L0-34l21 25z" fill="#185438" stroke="#231A14" stroke-width="1.4" stroke-linejoin="round"/><path d="M-18-9L0-30l18 21z" fill="#22704c"/><path d="M-17-22L0-45l17 23z" fill="#185438" stroke="#231A14" stroke-width="1.4" stroke-linejoin="round"/><path d="M-14-22L0-41l14 19z" fill="#22704c"/><path d="M-12-34L0-54l12 20z" fill="#22704c" stroke="#231A14" stroke-width="1.4" stroke-linejoin="round"/><path d="M-12-14q12 4 24 0M-9-27q9 3.5 18 0M-6-39q6 2.5 12 0" fill="none" stroke="#ffc845" stroke-width="1.6" stroke-linecap="round"/><g fill="#c2332b"><circle cx="-7" cy="-16" r="2.2"/><circle cx="6" cy="-13" r="2.2"/><circle cx="0" cy="-28" r="2.1"/><circle cx="-4" cy="-40" r="1.9"/></g><g fill="#fffaf0"><circle cx="2" cy="-18" r="1.7"/><circle cx="-6" cy="-29" r="1.7"/><circle cx="5" cy="-38" r="1.6"/></g><path d="M0-61l2 4.4 4.8.5-3.6 3.2 1 4.7-4.2-2.4-4.2 2.4 1-4.7-3.6-3.2 4.8-.5z" fill="#ffc845" stroke="#9a5b12" stroke-width="1.2" stroke-linejoin="round"/><path d="M-15-7h9v8h-9z" fill="#c2332b" stroke="#231A14" stroke-width="1.2"/><path d="M-10.5-7v8M-15-3h9" stroke="#ffc845" stroke-width="1.6"/><path d="M7-6h8v7H7z" fill="#ffc845" stroke="#231A14" stroke-width="1.2"/><path d="M11-6v7" stroke="#c2332b" stroke-width="1.6"/></g>`;
+// ไฟราวคริสต์มาสแบบนิ่งตรงขอบกันสาดดาดฟ้า (รวมกลุ่มสีละ 1 path เพื่อลด DOM)
+function roofLights(w) {
+  const step = 18, n = Math.floor((w - 16) / step), pts = [[], [], [], []];
+  let wire = `M8 ${DIM.roof + 2}`;
+  for (let i = 0; i < n; i++) {
+    const x1 = 8 + i * step, x2 = x1 + step, xm = x1 + step / 2, ym = DIM.roof + 6.5;
+    wire += `Q${xm} ${ym + 2.5} ${x2} ${DIM.roof + 2}`;
+    pts[i % 4].push(`M${xm - 2.3} ${ym}a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0-4.6 0z`);
+  }
+  const cols = ['#c2332b', '#22704c', '#ffc845', '#fffaf0'];
+  return `<g class="xmas-lights" pointer-events="none"><path d="${wire}" fill="none" stroke="#231A14" stroke-width="1.3"/>${cols.map((c, i) => pts[i].length ? `<path d="${pts[i].join('')}" fill="${c}" stroke="#231A14" stroke-width=".7"/>` : '').join('')}</g>`;
+}
+// หิมะตกเบาเครื่อง: 2 <g> รวม 14 <circle> เลื่อนด้วย transform: translateY() ล้วน ซ่อนเมื่อ slow หรือ reduced-motion
+function snowArt(W, H) {
+  const span = W + 120, tall = Math.min(H, 420);
+  const flakes = [
+    [.04, .06, 2.6], [.18, .38, 3.2], [.33, .14, 2.4], [.49, .52, 3.4], [.64, .22, 2.5], [.80, .44, 3.0], [.95, .10, 2.7],
+    [.11, .28, 3.1], [.26, .60, 2.3], [.41, .04, 2.9], [.57, .34, 2.4], [.72, .56, 3.2], [.87, .18, 2.5], [.98, .48, 2.8],
+  ];
+  const group = (cls, list) => `<g class="fx-snow-layer ${cls}" style="--fall:${Math.round(H)}px" fill="#fffaf0" opacity=".82">${list.map(([rx, ry, r]) => `<circle cx="${Math.round(-60 + rx * span)}" cy="${Math.round(ry * tall)}" r="${r}"/>`).join('')}</g>`;
+  return `<g class="fx-snow" pointer-events="none">${group('a', flakes.slice(0, 7))}${group('b', flakes.slice(7))}</g>`;
+}
 function streetArt(s, E, w) {
-  const art = { foodfair: ['#df7a4c', 'ตลาดนัดของกิน'], bookfair: ['#2f7762', 'สัปดาห์หนังสือ'], concert: ['#5f4d9a', 'มินิคอนเสิร์ต'], petfair: ['#b5487a', 'สัตว์เลี้ยงสายมู'] }[s.event];
+  const art = { foodfair: ['#df7a4c', 'ตลาดนัดของกิน'], bookfair: ['#2f7762', 'สัปดาห์หนังสือ'], concert: ['#5f4d9a', 'มินิคอนเสิร์ต'], petfair: ['#b5487a', 'สัตว์เลี้ยงสายมู'], xmasmarket: ['#22704c', 'ตลาดคริสต์มาส'] }[s.event];
   const mid = w / 2 + 14;
   const stage = art ? `<g class="plaza"><path d="M${mid - 96} 1h192v33H${mid - 96}z" fill="${art[0]}"/><path d="M${mid - 96} 1h192v4H${mid - 96}z" fill="#ffc845"/><text x="${mid}" y="27" text-anchor="middle" class="sign">${art[1]}</text></g>`
     : `<g class="plaza"><path d="M${mid - 74} 4h148v30H${mid - 74}z" fill="#fff6e2" stroke="#b9a88c" stroke-width="1.500"/><text x="${mid}" y="26" text-anchor="middle" font-size="20" font-weight="700" fill="#5b4a3a">ลานกิจกรรม</text></g>`;
   const bus = `<g transform="translate(34,4)"><path d="M-1.500 0h3v40h-3z" fill="#50585c"/><path d="M-25 -2h50v25h-50z" fill="${E.has(s, 'bus') ? '#2f7fb0' : '#9aa5a8'}"/><text y="18" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">BUS</text></g>`;
   // ไม่มีชั้นใต้ดิน: ถนนกินลงไปในพื้นดินอีกเลน มีชั้นใต้ดิน: ถนนจบพอดีหลังคาชั้น B1 (ค่า: ขอบถนน เส้นประ พื้นล้อ)
   const [end, dash, wheel] = E.builtFloors(s).some(f => f[0] === 'B') ? [DIM.street, 62, 87] : [128, 78, 115];
-  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="${end - 42}" fill="#6d747a"/><path d="M-3000 43h6000" stroke="#50585c" stroke-width="2"/><path d="M-3000 ${dash}h6000" stroke="#f4e6a8" stroke-width="3" stroke-dasharray="28 20"/><path d="M-3000 ${end - 1.5}h6000" stroke="#d9cfba" stroke-width="3"/>${bus}${s.feverOn || s.event ? parade(w, s.feverOn ? 6 : 5, person) : ''}${stage}${traffic(w, wheel, E.has(s, 'bus'), E.has(s, 'songthaew'), person)}`;
+  const xtree = s.xmasMode ? xmasTree(s.event ? mid + 115 : mid) : '';
+  return `<rect x="-3000" y="0" width="6000" height="44" fill="#d9cfba"/><rect x="-3000" y="42" width="6000" height="${end - 42}" fill="#6d747a"/><path d="M-3000 43h6000" stroke="#50585c" stroke-width="2"/><path d="M-3000 ${dash}h6000" stroke="#f4e6a8" stroke-width="3" stroke-dasharray="28 20"/><path d="M-3000 ${end - 1.5}h6000" stroke="#d9cfba" stroke-width="3"/>${bus}${s.feverOn || s.event ? parade(w, s.feverOn ? 6 : 5, person) : ''}${stage}${xtree}${traffic(w, wheel, E.has(s, 'bus'), E.has(s, 'songthaew'), person)}`;
 }
 // ขั้นบันไดเลื่อนทีละ 1 ช่วงพอดี วนแล้วจึงไม่เห็นรอยต่อ
 function escArt(st) {
@@ -306,6 +343,7 @@ export function world(E, s, perks = []) {
   if (E.has(s, 'park')) o += [-24, -62, -100, W + 22, W + 60].map(x => `<g transform="translate(0,${streetY + 2})">${tree(x)}</g>`).join('');
   // ป้ายห้างและดาดฟ้า
   o += `<path d="M0 ${DIM.roof - 8}h${top}v10H0z" fill="#f4ecd8" stroke="#8a7a66" stroke-width="1.500"/>`;
+  if (s.xmasMode) o += roofLights(top);
   const signW = Math.min(top - 16, 330), sx = s.roof ? 8 : (top - signW) / 2;
   if (s.roof) {
     o += `<path d="M0 ${DIM.roof - 22}h${top}" stroke="#5f8f8c" stroke-width="3"/>${Array.from({ length: Math.floor(top / 20) }, (_, i) => `<path d="M${6 + i * 20} ${DIM.roof - 22}v14" stroke="#5f8f8c" stroke-width="2"/>`).join('')}`;
@@ -330,5 +368,6 @@ export function world(E, s, perks = []) {
     o += `<path d="M0 ${DIM.floor}h${fw}" stroke="#173f42" stroke-width="3"/></g>`;
   }
   o += `<g transform="translate(0,${streetY})">${streetArt(s, E, W)}</g>`;
+  if (s.xmasMode) o += snowArt(W, H);
   return { svg: o, W, H, y };
 }

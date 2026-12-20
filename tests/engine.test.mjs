@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { E, data } from '../tools/load.mjs';
-import { calendar, MAIN_TURNS } from '../src/engine.js';
+import { calendar, isXmasDate, MAIN_TURNS } from '../src/engine.js';
 import { play } from '../tools/sim.mjs';
 
 const fresh = (patch = {}) => Object.assign(E.newGame({ seed: 7, name: 'ทดสอบ' }), patch);
@@ -11,8 +11,8 @@ const kinds = (s, x) => E.troubles(s, x).map(p => p.kind);
 const choose = s => E.chooseDrama(s, E.dramaView(s).choices.findLastIndex(c => !c.poor));
 const finite = (v, path = 's') => { if (typeof v === 'number') assert.ok(Number.isFinite(v), path); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) finite(x, `${path}.${k}`); };
 
-test('ข้อมูลครบ: 27 ร้าน 10 คอมโบ 13 ลูกค้า และ id อ้างถึงกันถูก', () => {
-  assert.deepEqual([data.shops.length, data.combos.length, data.regulars.length], [27, 10, 13]);
+test('ข้อมูลครบ: 29 ร้าน 10 คอมโบ 14 ลูกค้า และ id อ้างถึงกันถูก', () => {
+  assert.deepEqual([data.shops.length, data.combos.length, data.regulars.length], [29, 10, 14]);
   for (const c of data.combos) c.shops.forEach(i => assert.ok(E.S[i], i));
   for (const r of data.regulars) [...r.favs, r.want].forEach(i => assert.ok(E.S[i], i));
   for (const e of data.events.atrium) (e.fx.shops || []).forEach(i => assert.ok(E.S[i], i));
@@ -180,15 +180,66 @@ test('ค่าดูแลตึก: เริ่มที่ 3 ดาว แ�
   const j = fresh({ star: 5, turn: 18 }), steps = []; for (let i = 0; i < 7; i++) { if (j.drama) choose(j); const q = E.endTurn(j); if (q.late) steps.push([q.upkeep > 0, j.careStar]); } assert.deepEqual(steps, [[false, 3], [true, 4], [true, 5], [true, 5]]); // ขึ้นเดือนละขั้น
   assert.equal(E.normalize({ shops: [], star: 5 }).careStar, 2);
 });
-test('ค่าดูแลตึกใน Endless: ถูกลงเฉพาะหลังจบ 3 ปี เกมหลักเท่าเดิม', () => {
+test('ค่าดูแลตึกใน Endless: ถูกลงเฉพาะหลังจบ 3 ปี เกมหลักใช้สูตรใหม่', () => {
   const at = (endless, star, floors = []) => { const s = fresh({ star, careStar: star, turn: 80, endless, floors: { GF: { wing: false, fix: {} }, F1: { wing: false, fix: {} }, F2: { wing: false, fix: {} } } }); floors.forEach(f => { s.floors[f] = { wing: false, fix: {} }; }); return [E.builtFloors(s).length, E.upkeepOf(s, 100000)]; };
-  for (const [star, flat, main, after] of [[3, 1000, 28000, 28000], [4, 4500, 43000, 43000], [5, 9000, 58000, 50000]]) for (const add of [[], ['F3'], ['F3', 'F4'], ['F3', 'F4', 'B1']]) {
+  for (const [star, mainFlat, endFlat, main, after] of [[3, 1000, 1000, 28000, 28000], [4, 4500, 4500, 43000, 43000], [5, 9000, 5000, 58000, 45000]]) for (const add of [[], ['F3'], ['F3', 'F4'], ['F3', 'F4', 'B1']]) {
     const [n, a] = at(false, star, add), [, b] = at(true, star, add), over = Math.max(0, n - 3);
-    assert.equal(a, flat * n + main + 6000 * over); assert.equal(b, flat * n + after + 1000 * over);
+    assert.equal(a, mainFlat * n + main + 3500 * over); assert.equal(b, endFlat * n + after + 1000 * over);
   }
   // เซฟ Endless เดิมไม่มีฟิลด์ใหม่ โหลดแล้วได้อัตราใหม่ทันที และคาดการณ์ตรงกับที่เก็บจริง
   const s = E.normalize(JSON.parse(JSON.stringify(fresh({ star: 5, careStar: 5, turn: 80, endless: true, monthGp: 5000 })))), plan = E.upkeepOf(s), r = E.endTurn(s);
   assert.ok(Number.isFinite(plan) && plan > 0); assert.equal(r.upkeep, plan); assert.ok(Number.isFinite(s.cash));
+});
+test('xmasMode: ช่วงวันที่ 20 ธ.ค.–5 ม.ค., บัฟลานชั้น 1 +10% และรองรับเซฟเก่า', () => {
+  assert.equal(isXmasDate(new Date(2026, 11, 19)), false);
+  assert.equal(isXmasDate(new Date(2026, 11, 20)), true);
+  assert.equal(isXmasDate(new Date(2026, 11, 31)), true);
+  assert.equal(isXmasDate(new Date(2027, 0, 1)), true);
+  assert.equal(isXmasDate(new Date(2027, 0, 5)), true);
+  assert.equal(isXmasDate(new Date(2027, 0, 6)), false);
+  const a = fresh({ turn: 17, xmasMode: false }), b = fresh({ turn: 17, xmasMode: true });
+  a.temp = [{ amount: 70, turns: 1 }]; b.temp = [{ amount: 70, turns: 1 }];
+  assert.equal(E.traffic(a).byFloor.F1, 100);
+  assert.equal(E.traffic(b).byFloor.F1, 110);
+  assert.equal(E.traffic(b).total, 110);
+  // เซฟเก่าที่ไม่มี xmasMode โหลดแล้วเป็น false และไม่มี NaN
+  const old = E.normalize({ shops: [{ id: 'twenty', floor: 'F1', slot: 0 }] });
+  assert.equal(old.xmasMode, false); finite(old);
+});
+test('คอนเทนต์คริสต์มาส: cocoa_stand, gift_shop, xmasmarket, santa_uncle, ดราม่าใหม่ 2 เรื่อง และเซฟเก่า v0.8.3', () => {
+  assert.ok(E.S.cocoa_stand && E.S.gift_shop && E.EV.xmasmarket && E.R.santa_uncle);
+  assert.ok(E.D.xmas_blackout && E.D.xmas_raffle_queue);
+  // ปลดล็อก 2 ร้านใหม่
+  const s = fresh({ star: 2, rating: 55 }); s.shops = [];
+  assert.equal(E.unlockProgress(s, 'cocoa_stand').done, false);
+  put(s, 'cafe', 'F1', 0); assert.equal(E.unlockProgress(s, 'cocoa_stand').done, true);
+  assert.equal(E.unlockProgress(s, 'gift_shop').done, false);
+  s.rating = 60; assert.equal(E.unlockProgress(s, 'gift_shop').done, true);
+  // งานลาน xmasmarket: ตรงหน้าหนาวคูณ GP x2 ให้ร้านอาหารและ gift_shop
+  const m = fresh({ turn: 1, shops: [] }), g = put(m, 'gift_shop', 'F1', 0), t = { byFloor: { F1: 100 } };
+  const baseGp = E.gpOf(m, g, t);
+  m.event = 'xmasmarket'; assert.equal(E.gpOf(m, g, t), Math.round(baseGp * 2));
+  assert.equal(E.eventFx(m).traffic, 50); assert.equal(E.eventFx(m).rating, 2);
+  // ลุงสม Rank 5 เพิ่ม GP หน้าหนาว +10% ถาวร (ไม่บวกหน้าร้อน)
+  const w = fresh({ turn: 1, shops: [] }), c = put(w, 'cocoa_stand', 'F1', 0);
+  const w0 = E.gpOf(w, c, t);
+  w.regulars.santa_uncle = 24; // Rank 5
+  assert.ok(Math.abs(E.gpOf(w, c, t) / w0 - 1.1) < 0.02);
+  w.turn = 7; // summer
+  const sum5 = E.gpOf(w, c, t); w.regulars.santa_uncle = 0; assert.equal(sum5, E.gpOf(w, c, t));
+  // ดราม่าใหม่ 2 เรื่องมีทางฟรี และเลือกได้ครบทุกชอยส์โดยไม่เกิด NaN
+  for (const id of ['xmas_blackout', 'xmas_raffle_queue']) {
+    const d = fresh({ turn: 2, star: 2, cash: 50000, drama: id });
+    const v = E.dramaView(d);
+    assert.equal(v.choices.length, 3); assert.ok(v.choices.some(ch => !ch.cost));
+    v.choices.forEach((_, i) => { const cp = structuredClone(d); assert.ok(E.chooseDrama(cp, i).ok); finite(cp); });
+  }
+  // เซฟเก่า v0.8.3 (ไม่มี santa_uncle ใน regulars และไม่มี cocoa_stand/gift_shop) โหลดได้ครบไม่หาย
+  const v083 = { v: 1, name: 'ห้างเก่า v0.8.3', rng: 42, turn: 30, cash: 45000, rating: 78, star: 3, careStar: 3, floors: { F1: { wing: false, fix: {} }, F2: { wing: false, fix: {} }, F3: { wing: false, fix: {} } }, escalators: { F1: 'ok', F2: 'ok' }, shops: [{ uid: 1, id: 'cafe', floor: 'F1', slot: 0, level: 2 }, { uid: 2, id: 'books', floor: 'F1', slot: 1, level: 2 }], regulars: { mint: 12, ek: 6 }, unlockedShops: ['twenty', 'cafe', 'books'] };
+  const loaded = E.normalize(v083);
+  assert.ok(loaded); finite(loaded);
+  assert.equal(loaded.shops.length, 2); assert.equal(loaded.cash, 45000); assert.equal(loaded.regulars.santa_uncle, 0);
+  assert.ok(loaded.unlockedShops.includes('cocoa_stand') && loaded.unlockedShops.includes('gift_shop'));
 });
 test('กิจกรรม: ดันหมวดร้านต่างกัน และจัดถูกฤดูแรงกว่า', () => {
   const lift = (event, id, turn) => { const s = fresh({ shops: [], turn }), x = put(s, id, 'F1', 0), t = { byFloor: { F1: 100 } }, a = E.gpOf(s, x, t); s.event = event; return +(E.gpOf(s, x, t) / a).toFixed(1); };
@@ -272,9 +323,9 @@ const met = (s, id) => E.unlockProgress(s, id).done;
 const only = (patch = {}) => { const s = fresh(patch); s.shops = []; return s; };
 const withRule = (unlock, run) => { const old = E.S.clinic.unlock; E.S.clinic.unlock = { minStar: 1, hint: '', now: '', ...unlock }; try { run(); } finally { E.S.clinic.unlock = old; } };
 
-test('ปลดล็อก: เริ่ม 10 ร้าน อีก 17 ร้านมีเงื่อนไขและข้อความเติมค่าครบ', () => {
+test('ปลดล็อก: เริ่ม 10 ร้าน อีก 19 ร้านมีเงื่อนไขและข้อความเติมค่าครบ', () => {
   const s = fresh();
-  assert.equal(s.unlockedShops.length, 10); assert.equal(data.shops.filter(d => d.unlock).length, 17);
+  assert.equal(s.unlockedShops.length, 10); assert.equal(data.shops.filter(d => d.unlock).length, 19);
   for (const d of data.shops) {
     assert.ok(d.hello, d.id); if (!d.unlock) continue;
     const { done, now } = E.unlockProgress(s, d.id); assert.equal(done, false, d.id);

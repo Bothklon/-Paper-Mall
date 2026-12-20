@@ -1,7 +1,7 @@
 // ฉากร้าน v0.2 (Gold Standard) กรอบ 148x102 = 1.45:1 ลำดับวาด: ผนัง > เจ้าของ+เคาน์เตอร์ > ลูกค้า+กรอบหน้าร้าน
-// ทุกเลเวลอยู่ในฉากเดียว ซ่อน/แสดงด้วย data-lv ใน motion.css (.lv1 = เฉพาะเลเวล 1, .lv2 = 2 ขึ้นไป, .lv3 = 3)
+// วาดเฉพาะชิ้นของเลเวลปัจจุบันผ่าน setLevel(level) เพื่อลด DOM ที่ซ่อนไว้ (.lv1 = เฉพาะเลเวล 1, .lv2 = 2 ขึ้นไป, .lv3 = 3)
 import { person, OWNERS } from './art.js';
-import { INK, GOLD, CREAM, f, k, l, sh, at, g, times, room, plant, spot, glass, sign, awning, posts, smoke, neon, badge } from './scene-kit.js';
+import { INK, GOLD, CREAM, f, k, l, sh, at, g, setLevel, times, room, plant, spot, glass, sign, awning, posts, smoke, neon, badge } from './scene-kit.js';
 import food from './scenes-food.js';
 import fashion from './scenes-fashion.js';
 import fun from './scenes-fun.js';
@@ -77,10 +77,15 @@ export function shopScene(id, { level = 1, mood = 'main', guests = [], uid = 1, 
   const c = SCENES[id], state = { happy: 'bounce', angry: 'annoyed', sleepy: 'quiet' }[mood] || 'idle';
   // ร้านใหญ่มีลูกค้าใช้บริการเพิ่มอีก 1-2 คน รวมสูงสุด 5
   const crew = (c.crew || []).slice(0, [0, 1, 2, 2][Math.min(3, guests.length)]).map(([x, y, s, look], i) => who(look, mood === 'happy' ? 'happy' : 'main', x, y, s, uid * 5 + i + 2, 'guest')).join('');
-  return `<g class="shop ${state}" data-shop="${id}" data-lv="${level}">
+  setLevel(level);
+  try {
+    return `<g class="shop ${state}" data-shop="${id}" data-lv="${level}">
 <g class="layer-back">${c.back()}</g>
 <g class="layer-mid">${who(OWNERS[id], mood, 24, c.oy || 91, c.os || .36, uid, 'owner')}${c.mid()}${crew}${c.over?.() || ''}</g>
 <g class="layer-front">${c.fx()}${glass(c.w)}${guests.slice(0, 3).map((p, i) => who(p, mood === 'happy' ? 'happy' : 'main', c.gx ? c.gx[i] : 86 + i * 23, 99 + i % 2, .335, uid * 3 + i + 1, 'guest')).join('')}${smell ? g('stink', at(8, 82, 1.5, smoke(0, 0, 3, '#c2ad4e')) + at(58, 58, 1.5, smoke(0, 0, 2, '#c2ad4e'))) : ''}${c.front()}${sign(c.sign, c.color, c.signW, c.w, c.fit)}${mood === 'sleepy' ? '<text class="zz" x="40" y="46" font-size="13" font-weight="800" fill="#3c5f86" stroke="#fffdf7" stroke-width="3" paint-order="stroke">z z</text>' : ''}</g></g>`;
+  } finally {
+    setLevel(0);
+  }
 }
 
 // ---------- ชิ้นส่วนบรรยากาศ ----------

@@ -21,8 +21,14 @@ const PRIZES = [null, { cash: 20000, rating: 10 }, { cash: 12000, rating: 6 }, {
 export const TUNE = { peakMul: 1.1, contractTurns: 24, feverBase: 3, feverPerShop: 1, feverPerCombo: 4, quiet: 15, busy: 60, breakChance: 0.05, breakRain: 0.1, rankPoints: 6, wingStar: 2, dramaRest: 8, eventRest: 2, helpOdds: 0.6,
   scoutCost: 1000, scoutUp: 1.5, inviteStar: 2, inviteRest: 4, inviteMul: [0, 1.5, 2], invitePlus: 0.7, // นายหน้า: ฐานคูณตามดาว กดซ้ำแพงขึ้น / เทียบเชิญ: เท่าของค่าเช่าตามขนาดร้าน พักกี่เทิร์น ส่วนลด New Game+
   // ค่าดูแลตึกรายเดือน เริ่มที่ 3 ดาว: ค่าคงที่ต่อชั้น + สัดส่วนของยอดทั้งเดือน (GP + ค่าเช่า) และชั้นที่เกิน upkeepFree บวกสัดส่วนเพิ่ม
-  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.58], upkeepFree: 3, upkeepFloor: 0.06,
-  endlessRate: [0, 0, 0, 0.28, 0.43, 0.5], endlessFloor: 0.01 }; // หลังจบ 3 ปี: ต่อชั้นแล้วต้องได้กำไรเพิ่ม ไม่ใช่ขาดทุน
+  upkeepFlat: [0, 0, 0, 1000, 4500, 9000], upkeepRate: [0, 0, 0, 0.28, 0.43, 0.58], upkeepFree: 3, upkeepFloor: 0.035,
+  endlessFlat: [0, 0, 0, 1000, 4500, 5000], endlessRate: [0, 0, 0, 0.28, 0.43, 0.45], endlessFloor: 0.01 }; // หลังจบ 3 ปี: ต่อชั้นแล้วต้องได้กำไรเพิ่ม ไม่ใช่ขาดทุน
+
+// ธีมคริสต์มาส: เปิดอัตโนมัติช่วง 20 ธ.ค.–5 ม.ค. ตามวันที่เครื่องผู้เล่น (ui.js เป็นคนอ่าน override จาก localStorage)
+export function isXmasDate(d = new Date()) {
+  const m = d.getMonth(), day = d.getDate();
+  return (m === 11 && day >= 20) || (m === 0 && day <= 5);
+}
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -57,7 +63,7 @@ export function createEngine(data) {
 
   // ---------- สร้างเกม / เซฟ ----------
   const starters = () => shops.filter(x => !x.unlock).map(x => x.id);
-  function newGame({ name = 'ห้างเก่าหน้าปากซอย', seed = Date.now(), combosFound = [], newPlus = false } = {}) {
+  function newGame({ name = 'ห้างเก่าหน้าปากซอย', seed = Date.now(), combosFound = [], newPlus = false, xmasMode = false } = {}) {
     const s = {
       v: SAVE_VERSION, name: String(name).trim().slice(0, 24) || 'ห้างเก่าหน้าปากซอย', rng: seed >>> 0, turn: 1,
       cash: 12000, rating: 45, fever: 0, feverOn: false, star: 1, nextUid: 2,
@@ -71,7 +77,7 @@ export function createEngine(data) {
       scene: null, dramaLog: {}, calm: {}, mods: [], eventLog: {}, plazaOff: 0, // ฉากของเรื่องวุ่น / เทิร์นที่เกิดล่าสุด / กันเรื่องเดิมถึงเทิร์นไหน / ผลชั่วคราว / กิจกรรมที่เพิ่งจัด / เทิร์นที่ลานปิด
       // ร้านที่ปลดล็อกรอบนี้ / รอดันเข้าคิวต้นเดือน / ในรายชื่อที่ติดป้ายแบรนด์ใหม่ / ครั้งที่เปิดนาทีทอง / จ้างนายหน้าเดือนนี้ / พักเทียบเชิญอีกกี่เทิร์น / ร้านที่เชิญมา (ช่องแรก)
       unlockedShops: starters(), newlyUnlockedQueue: [], newInTray: [], feverCount: 0, refreshCountThisMonth: 0, inviteCooldown: 0, invitedShopId: null, newPlus: newPlus === true,
-      redeemedCodes: [], inviteTickets: 0, // โค้ดแบบต่อรอบที่ใช้แล้ว (เก็บค่า hash) / ตั๋วเชิญฟรีที่เหลือ
+      redeemedCodes: [], inviteTickets: 0, xmasMode: xmasMode === true, // โค้ดแบบต่อรอบที่ใช้แล้ว (เก็บค่า hash) / ตั๋วเชิญฟรีที่เหลือ / โหมดธีมคริสต์มาส
     };
     fillTray(s);
     return s;
@@ -96,7 +102,7 @@ export function createEngine(data) {
     s.careStar = Math.min(int(raw.careStar, 2, 2, 5), Math.max(2, s.star));
     for (const k of ['negTurns', 'cleared', 'totalScore', 'visitors', 'monthGp']) s[k] = Math.max(0, money(raw[k], 0));
     s.nextRequest = int(raw.nextRequest, s.turn + 1, 1, 1e6);
-    for (const k of ['feverOn', 'roof', 'champion', 'endless']) s[k] = raw[k] === true;
+    for (const k of ['feverOn', 'roof', 'champion', 'endless', 'xmasMode']) s[k] = raw[k] === true;
     const rf = obj(raw.floors);
     s.floors = {};
     for (const f of ORDER) {
@@ -278,7 +284,7 @@ export function createEngine(data) {
     let door = Object.values(groups).reduce((a, b) => a + b, 0);
     const wide = liveMods(s, 'people'), buzz = mulOf(wide);
     for (const t of [...s.temp, ...wide.map(m => ({ amount: m.add }))]) door += t.amount;
-    door = Math.max(0, door) * sea.traffic * (cal.season === 'rain' ? 0.8 : 1) * buzz;
+    door = Math.max(0, door) * sea.traffic * (cal.season === 'rain' ? 0.8 : 1) * (s.xmasMode ? 1.1 : 1) * buzz;
     const train = s.floors.B1 ? sumFx(s, 'train') * sea.traffic * buzz : 0, heli = s.roof ? sumFx(s, 'heli') * sea.traffic * buzz : 0;
     groups.worker += train; groups.vip += heli;
     const keep = low => (has(s, 'lift') ? 0.95 : s.escalators[low] === 'ok' ? 0.9 : 0.75);
@@ -319,6 +325,7 @@ export function createEngine(data) {
     if (ev.shops?.includes(x.id) || d.groups.includes(ev.group)) mul *= ev.mul;
     for (const r of regulars) if (has5(s, r.id)) {
       if (r.perk.catGp?.[0] === d.cat) mul *= r.perk.catGp[1];
+      if (r.perk.winterGp && cal.season === 'winter') mul *= r.perk.winterGp;
       if (r.perk.vipSpend && vip) spend *= r.perk.vipSpend;
     }
     if (s.feverOn) mul *= 2;
@@ -340,8 +347,11 @@ export function createEngine(data) {
     return s.monthGp + gp * (calendar(s.turn).late ? 1 : 2) + s.shops.reduce((n, x) => n + rentOf(s, x), 0);
   }
   function upkeepOf(s, sales = monthSales(s), step = s.careStar) {
-    const n = builtFloors(s).length + (s.roof ? 1 : 0), rate = (s.endless ? TUNE.endlessRate : TUNE.upkeepRate)[step], extra = s.endless ? TUNE.endlessFloor : TUNE.upkeepFloor;
-    return rate ? Math.round(TUNE.upkeepFlat[step] * n + sales * (rate + extra * Math.max(0, n - TUNE.upkeepFree))) : 0;
+    const n = builtFloors(s).length + (s.roof ? 1 : 0);
+    const flat = (s.endless ? TUNE.endlessFlat : TUNE.upkeepFlat)[step];
+    const rate = (s.endless ? TUNE.endlessRate : TUNE.upkeepRate)[step];
+    const extra = s.endless ? TUNE.endlessFloor : TUNE.upkeepFloor;
+    return rate ? Math.round(flat * n + sales * (rate + extra * Math.max(0, n - TUNE.upkeepFree))) : 0;
   }
   function feverGain(s) {
     const act = activeCombos(s), calm = s.shops.filter(x => !troubles(s, x).length).length;
